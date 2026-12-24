@@ -30,6 +30,7 @@ const hasOwnProperty = Object.prototype.hasOwnProperty;
  * @typedef {object} ImportedProject
  * @property {Array.<Target>} targets - the imported Scratch 3.0 target objects.
  * @property {ImportedExtensionsInfo} extensions - the ID of each extension actually used by this project.
+ * @property {number[]} layerOrder the layer order of each target, in the same order as targets.
  */
 
 /**
@@ -651,7 +652,7 @@ E.serializeTarget = function (target, extensions, runtime, {
     includeFrameLockState = false
 } = {}) {
     const obj = Object.create(null);
-    let targetExtensions = [];
+    let targetExtensions;
     obj.isStage = target.isStage;
     obj.name = obj.isStage ? 'Stage' : target.name;
     const vars = E.serializeVariables(target.variables, runtime, {
@@ -1094,7 +1095,7 @@ E.deserializeInputs = function (inputs, parentId, blocks) {
         const inputDescArr = inputs[inputName];
         // If this block has already been deserialized (it's not an array) skip it
         if (!Array.isArray(inputDescArr)) continue;
-        let block = null;
+        let block;
         let shadow = null;
         const blockShadowInfo = inputDescArr[0];
         if (blockShadowInfo === E.INPUT_SAME_BLOCK_SHADOW) {
@@ -1396,7 +1397,7 @@ E.parseScratchObject = function (object, runtime, extensions, zip, assets, custo
             // - the runtime can support another cloud variable
             const isCloud = (variable.length === 3) && variable[2] &&
                 object.isStage && runtime.canAddCloudVariable();
-            const newVariable = new Variable(
+            const newVariable = Variable.create(
                 varId, // var id is the index of the variable desc array in the variables obj
                 variable[0], // name of the variable
                 Variable.SCALAR_TYPE, // type of the variable
@@ -1415,7 +1416,7 @@ E.parseScratchObject = function (object, runtime, extensions, zip, assets, custo
     if (Object.prototype.hasOwnProperty.call(object, 'lists')) {
         for (const listId in object.lists) {
             const list = object.lists[listId];
-            const newList = new Variable(
+            const newList = Variable.create(
                 listId,
                 list[0],
                 Variable.LIST_TYPE,
@@ -1438,7 +1439,7 @@ E.parseScratchObject = function (object, runtime, extensions, zip, assets, custo
     if (Object.prototype.hasOwnProperty.call(object, 'broadcasts')) {
         for (const broadcastId in object.broadcasts) {
             const broadcast = object.broadcasts[broadcastId];
-            const newBroadcast = new Variable(
+            const newBroadcast = Variable.create(
                 broadcastId,
                 broadcast,
                 Variable.BROADCAST_MESSAGE_TYPE,
@@ -1513,12 +1514,6 @@ E.parseScratchObject = function (object, runtime, extensions, zip, assets, custo
     }
     if (Object.prototype.hasOwnProperty.call(object, 'isStage')) {
         target.isStage = object.isStage;
-    }
-    if (Object.prototype.hasOwnProperty.call(object, 'targetPaneOrder')) {
-        // Temporarily store the 'targetPaneOrder' property
-        // so that we can correctly order sprites in the target pane.
-        // This will be deleted after we are done parsing and ordering the targets list.
-        target.targetPaneOrder = object.targetPaneOrder;
     }
     if (Object.prototype.hasOwnProperty.call(object, 'draggable')) {
         target.draggable = object.draggable;
@@ -1653,7 +1648,9 @@ E.deserializeMonitor = function (monitorData, runtime, targets, extensions, cust
 
     // If the runtime already has a monitor block for this monitor's id,
     // update the existing block with the relevant monitor information.
-    const existingMonitorBlock = runtime.monitorBlocks._blocks[monitorData.id];
+    const existingMonitorBlock = hasOwnProperty.call(runtime.monitorBlocks._blocks, monitorData.id) ?
+        runtime.monitorBlocks._blocks[monitorData.id] :
+        null;
     if (existingMonitorBlock) {
         // A monitor block already exists if the toolbox has been loaded and
         // the monitor block is not target specific (because the block gets recycled).
@@ -1820,10 +1817,8 @@ E.deserialize = async function (json, runtime, zip, isSingleSprite) {
 
     // Store the origin field (e.g. project originated at CSFirst) so that we can save it again.
     if (projectJSON.meta && projectJSON.meta.origin) {
-        // eslint-disable-next-line require-atomic-updates
         runtime.origin = projectJSON.meta.origin;
     } else {
-        // eslint-disable-next-line require-atomic-updates
         runtime.origin = null;
     }
 
@@ -1852,6 +1847,8 @@ E.deserialize = async function (json, runtime, zip, isSingleSprite) {
 
     const monitorObjects = projectJSON.monitors || [];
 
+    let layerOrder;
+
     return fontPromise.then(() => targetObjects.map(target => E.parseScratchAssets(target, runtime, zip)))
         // Force this promise to wait for the next loop in the js tick. Let
         // storage have some time to send off asset requests.
@@ -1859,21 +1856,18 @@ E.deserialize = async function (json, runtime, zip, isSingleSprite) {
         .then(assets => Promise.all(targetObjects
             .map((target, index) =>
                 E.parseScratchObject(target, runtime, extensions, zip, assets[index], customTypesEnabled))))
-        .then(targets => targets // Re-sort targets back into original sprite-pane ordering
-            .map((t, i) => {
-                // Add layer order property to deserialized targets.
-                // This property is used to initialize executable targets in
-                // the correct order and is deleted in VM's installTargets function
-                t.layerOrder = i;
-                return t;
-            })
-            .sort((a, b) => a.targetPaneOrder - b.targetPaneOrder)
-            .map(t => {
-                // Delete the temporary properties used for
-                // sprite pane ordering and stage layer ordering
-                delete t.targetPaneOrder;
-                return t;
-            }))
+        .then(targets => {
+            // Re-sort targets back into original sprite-pane ordering.
+            const reordered = targets
+                .map((target, index) => ({
+                    target,
+                    layerOrder: index,
+                    targetPaneOrder: targetObjects[index].targetPaneOrder
+                }))
+                .sort((a, b) => a.targetPaneOrder - b.targetPaneOrder);
+            layerOrder = reordered.map(i => i.layerOrder);
+            return reordered.map(i => i.target);
+        })
         .then(targets => E.replaceUnsafeCharsInVariableIds(targets))
         .then(targets => {
             monitorObjects.map(monitorDesc =>
@@ -1896,7 +1890,8 @@ E.deserialize = async function (json, runtime, zip, isSingleSprite) {
         })
         .then(targets => ({
             targets,
-            extensions
+            extensions,
+            layerOrder
         }));
 };
 

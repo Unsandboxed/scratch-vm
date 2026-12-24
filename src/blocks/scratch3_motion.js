@@ -102,8 +102,8 @@ class Scratch3MotionBlocks {
         const vectorXY = this._coerceVectorXY(targetName);
         if (vectorXY) return vectorXY;
 
-        let targetX = 0;
-        let targetY = 0;
+        let targetX;
+        let targetY;
         if (targetName === '_mouse_') {
             targetX = util.ioQuery('mouse', 'getScratchX');
             targetY = util.ioQuery('mouse', 'getScratchY');
@@ -170,8 +170,8 @@ class Scratch3MotionBlocks {
             return;
         }
 
-        let targetX = 0;
-        let targetY = 0;
+        let targetX;
+        let targetY;
         if (args.TOWARDS === '_mouse_') {
             targetX = util.ioQuery('mouse', 'getScratchX');
             targetY = util.ioQuery('mouse', 'getScratchY');

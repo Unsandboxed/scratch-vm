@@ -11,6 +11,15 @@ const StageLayering = require('../../engine/stage-layering');
 const RuntimeConstants = require('../../engine/runtime-constants');
 
 /**
+ * LUT for integer / 255 as a float.
+ * @type {Float64Array}
+ */
+const DIVIDE_255_LUT = new Float64Array(256);
+for (let i = 0; i < 256; i++) {
+    DIVIDE_255_LUT[i] = i / 255;
+}
+
+/**
  * @typedef {object} PenState - the pen state associated with a particular target.
  * @property {Boolean} penDown - tracks whether the pen should draw for this target.
  * @property {number} color - the current color (hue) of the pen.
@@ -704,16 +713,54 @@ class Scratch3PenBlocks {
     }
     _setPenColorToColor (color, target) { // used by compiler
         const penState = this._getPenState(target);
-        const rgb = Cast.toRgbColorObject(color);
-        const hsv = Color.rgbToHsv(rgb);
-        penState.color = (hsv.h / 360) * 100;
-        penState.saturation = hsv.s * 100;
-        penState.brightness = hsv.v * 100;
-        if (Object.prototype.hasOwnProperty.call(rgb, 'a')) {
-            penState.transparency = 100 * (1 - (rgb.a / 255.0));
-        } else {
+
+        let r;
+        let g;
+        let b;
+        if (typeof color === 'string' && color.charCodeAt(0) === 35 /* # */) {
+            const rgb = Color.hexToRgb(color);
+            if (rgb) {
+                r = rgb.r;
+                g = rgb.g;
+                b = rgb.b;
+            } else {
+                // Invalid hex colors are black
+                r = 0;
+                g = 0;
+                b = 0;
+            }
             penState.transparency = 0;
+        } else {
+            const decimal = Cast.toNumber(color);
+            const a = (decimal >> 24) & 0xFF;
+            r = (decimal >> 16) & 0xFF;
+            g = (decimal >> 8) & 0xFF;
+            b = decimal & 0xFF;
+            penState.transparency = 100 * (1 - ((a > 0 ? a : 255) / 255.0));
         }
+
+        const rFloat = DIVIDE_255_LUT[r];
+        const gFloat = DIVIDE_255_LUT[g];
+        const bFloat = DIVIDE_255_LUT[b];
+
+        // Now, we convert to HSV.
+        const x = Math.min(Math.min(rFloat, gFloat), bFloat);
+        const v = Math.max(Math.max(rFloat, gFloat), bFloat);
+        let h = 0;
+        let s = 0;
+        if (x !== v) {
+            const f = (rFloat === x) ? gFloat - bFloat : ((gFloat === x) ? bFloat - rFloat : rFloat - gFloat);
+            const i = (rFloat === x) ? 3 : ((gFloat === x) ? 5 : 1);
+            h = (i - (f / (v - x))) * 60;
+            // h is in [0, 360] here, so this is equivalent to h % 360 without the slow floating point modulo.
+            // Pure reds give exactly 360.
+            if (h === 360) h = 0;
+            s = (v - x) / v;
+        }
+
+        penState.color = (h / 360) * 100;
+        penState.saturation = s * 100;
+        penState.brightness = v * 100;
 
         // Set the legacy "shade" value the same way scratch 2 did.
         penState._shade = penState.brightness / 2;

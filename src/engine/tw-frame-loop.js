@@ -30,13 +30,15 @@ class FrameLoop {
      * Having an extra loop running increases CPU usage and battery usage even if it's not doing anything.
      * So, we only do this when the intended framerate is high enough that the user clearly wants smooth
      * motion, and only if the user is on a platform where we have evidence that this helps:
-     *  - Chrome, Edge, and other Chromium on Windows
+     *  - Chromium on Windows or Android
      *
      * @param {number} framerate Intended framerate
      * @returns {boolean} true if no-op animation frame loop should be used
      */
     static shouldUseNoopAnimationFrame = framerate =>
-        framerate >= 30 && navigator.userAgent.includes('Chrome') && navigator.userAgent.includes('Windows');
+        framerate >= 30 && navigator.userAgent.includes('Chrome') && (
+            navigator.userAgent.includes('Windows') || navigator.userAgent.includes('Android')
+        );
 
     constructor (runtime) {
         this.runtime = runtime;

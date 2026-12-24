@@ -180,12 +180,10 @@ E.readImage = new AsyncLimiter(E._persistentReadImage, 25);
 E.fetchBitmapCanvas_ = function (costume, runtime, rotationCenter) {
     if (!costume || !costume.asset) { // TODO: We can probably remove this check...
         // TODO: reject with an Error (breaking API change!)
-        // eslint-disable-next-line prefer-promise-reject-errors
         return Promise.reject('Costume load failed. Assets were missing.');
     }
     if (!runtime.v2BitmapAdapter) {
         // TODO: reject with an Error (breaking API change!)
-        // eslint-disable-next-line prefer-promise-reject-errors
         return Promise.reject('No V2 Bitmap adapter present.');
     }
 
@@ -286,7 +284,6 @@ E.loadBitmap_ = function (costume, runtime, _rotationCenter) {
                     //
                     // Return a rejection to stop executing updateCostumeAsset.
                     // TODO: reject with an Error (breaking API change!)
-                    // eslint-disable-next-line prefer-promise-reject-errors
                     return Promise.reject('No V2 Bitmap adapter present.');
                 }
 

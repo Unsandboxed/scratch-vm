@@ -194,8 +194,12 @@ class Target extends EventEmitter {
         if (variable) return variable;
 
         // No variable with this name exists - create it locally.
-        const newVariable = new Variable(id, name, Variable.SCALAR_TYPE, false);
+        const newVariable = Variable.create(id, name, Variable.SCALAR_TYPE, false);
         this.variables[id] = newVariable;
+        if (this.runtime) {
+            // Compiled scripts might want to use this new variable.
+            this.runtime.resetAllCaches();
+        }
         return newVariable;
     }
 
@@ -334,7 +338,7 @@ class Target extends EventEmitter {
         if (list) return list;
 
         // No variable with this name exists - create it locally.
-        const newList = new Variable(id, name, Variable.LIST_TYPE, false);
+        const newList = Variable.create(id, name, Variable.LIST_TYPE, false);
         this.variables[id] = newList;
         return newList;
     }
@@ -350,13 +354,17 @@ class Target extends EventEmitter {
      */
     createVariable (id, name, type, isCloud) {
         if (!Object.prototype.hasOwnProperty.call(this.variables, id)) {
-            const newVariable = new Variable(id, name, type, false);
+            const newVariable = Variable.create(id, name, type, false);
             if (isCloud && this.isStage && this.runtime.canAddCloudVariable()) {
                 newVariable.isCloud = true;
                 this.runtime.addCloudVariable();
                 this.runtime.ioDevices.cloud.requestCreateVariable(newVariable);
             }
             this.variables[id] = newVariable;
+            if (this.runtime) {
+                // Compiled scripts might want to use this new variable.
+                this.runtime.resetAllCaches();
+            }
         }
     }
 
@@ -403,6 +411,8 @@ class Target extends EventEmitter {
                 variable.name = newName;
 
                 if (this.runtime) {
+                    // Compiled scripts may be referencing variables by different names.
+                    this.runtime.resetAllCaches();
                     if (variable.isCloud && this.isStage) {
                         this.runtime.ioDevices.cloud.requestRenameVariable(oldName, newName);
                     }
@@ -453,6 +463,8 @@ class Target extends EventEmitter {
             const deletedVariableWasCloud = this.variables[id].isCloud;
             delete this.variables[id];
             if (this.runtime) {
+                // Compiled scripts may be referencing the now-gone variable.
+                this.runtime.resetAllCaches();
                 if (deletedVariableWasCloud && this.isStage) {
                     this.runtime.ioDevices.cloud.requestDeleteVariable(deletedVariableName);
                     this.runtime.removeCloudVariable();
@@ -495,7 +507,8 @@ class Target extends EventEmitter {
     duplicateVariable (id, optKeepOriginalId) {
         if (Object.prototype.hasOwnProperty.call(this.variables, id)) {
             const originalVariable = this.variables[id];
-            const newVariable = new Variable(
+            const newVariable = Variable.createSibling(
+                originalVariable,
                 optKeepOriginalId ? id : null, // conditionally keep original id or generate a new one
                 originalVariable.name,
                 originalVariable.type,
@@ -684,9 +697,11 @@ class Target extends EventEmitter {
         if (existingLocalVar) {
             newVarId = existingLocalVar.id;
         } else {
-            const newVar = new Variable(null, varName, varType);
+            const newVar = Variable.create(null, varName, varType);
             newVarId = newVar.id;
             sprite.variables[newVarId] = newVar;
+            // Compiled scripts might want to use this new variable.
+            this.runtime.resetAllCaches();
         }
 
         // Merge with the local variable on the new sprite.
@@ -780,7 +795,8 @@ class Target extends EventEmitter {
             return null;
         };
 
-        const allReferences = this.blocks.getAllVariableAndListReferences();
+        // Get all variables including broadcasts
+        const allReferences = this.blocks.getAllVariableAndListReferences(null, true);
         const unreferencedLocalVarIds = [];
         if (Object.keys(this.variables).length > 0) {
             for (const localVarId in this.variables) {

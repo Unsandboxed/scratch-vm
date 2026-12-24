@@ -32,7 +32,7 @@ class Scratch3Text2SpeechBlocks {
      * The url of the synthesis server.
      * @type {string}
      */
-    static SERVER_HOST = 'https://synthesis-service.scratch.mit.edu';
+    static SERVER_HOST = 'https://trampoline.turbowarp.org/tts';
 
     /**
      * How long to wait in ms before timing out requests to synthesis server.
@@ -609,9 +609,8 @@ class Scratch3Text2SpeechBlocks {
         let nameArray = languageNames.menuMap[editorLanguage];
         if (nameArray) {
             // Also get any localized names of spoken languages
-            let spokenNameArray = [];
             if (languageNames.spokenLanguages) {
-                spokenNameArray = languageNames.spokenLanguages[editorLanguage];
+                const spokenNameArray = languageNames.spokenLanguages[editorLanguage];
                 nameArray = nameArray.concat(spokenNameArray);
             }
             // Create a map of language code to localized name
@@ -669,8 +668,7 @@ class Scratch3Text2SpeechBlocks {
      * @param  {object} args Block arguments
      */
     setLanguage (args) {
-        const language = Cast.toString(args.LANGUAGE);
-        this.setCurrentLanguage(language);
+        this.setCurrentLanguage(Cast.toString(args.LANGUAGE));
     }
 
     /**

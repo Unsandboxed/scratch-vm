@@ -3,6 +3,7 @@ const Thread = require('./thread');
 const Cast = require('../util/cast');
 const execute = require('./execute.js');
 const compilerExecute = require('../compiler/jsexecute');
+const Sampler = require('./tw-sampler');
 
 const SequencerInternals = {
     /**
@@ -189,6 +190,7 @@ class Sequencer {
     stepThread (thread) {
         if (thread.isCompiled) {
             compilerExecute(thread);
+            if (this.runtime.sampler.enableBasic) this.runtime.sampler.pc[0] = Sampler.RUNTIME;
             return;
         }
 
@@ -428,8 +430,8 @@ class Sequencer {
         thread.stackFrames = [];
         thread.requestScriptGlowInFrame = false;
         if (thread.isCompiled) {
-            thread.procedures = null;
             thread.generator = null;
+            thread.compiledFunction = null;
         }
     }
 }

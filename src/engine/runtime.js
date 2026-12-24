@@ -23,6 +23,7 @@ const FontManager = require('./tw-font-manager');
 const fetchWithTimeout = require('../util/fetch-with-timeout');
 const platform = require('./tw-platform.js');
 const MonitorState = require('./tw-monitor-state.js');
+const Sampler = require('./tw-sampler.js');
 
 // Virtual I/O devices.
 const Clock = require('../io/clock');
@@ -348,7 +349,7 @@ class Runtime extends RuntimeConstants {
          * This is a two-step lookup: package name first, then primitive name.
          * @type {Object.<string, Function>}
          */
-        this._primitives = {};
+        this._primitives = Object.create(null);
 
         /**
          * Map to look up all block information by extended opcode.
@@ -362,14 +363,14 @@ class Runtime extends RuntimeConstants {
          * Keys are opcode for hat, values are metadata objects.
          * @type {Object.<string, Object>}
          */
-        this._hats = {};
+        this._hats = Object.create(null);
 
         /**
          * Map of opcode to information about whether the block's return value should be interpreted
          * for control flow purposes.
          * @type {Record<string, {conditional: boolean}>}
          */
-        this._flowing = {};
+        this._flowing = Object.create(null);
 
         /**
          * A list of script block IDs that were glowing during the previous frame.
@@ -432,7 +433,7 @@ class Runtime extends RuntimeConstants {
          * @type {object}
          * @private
          */
-        this.monitorBlockInfo = {};
+        this.monitorBlockInfo = Object.create(null);
 
         /**
          * Ordered map of all monitors, which are MonitorRecord objects.
@@ -499,10 +500,18 @@ class Runtime extends RuntimeConstants {
 
         /**
          * A runtime profiler that records timed events for later playback to
-         * diagnose Scratch performance.
+         * diagnose Scratch performance. This uses an instrumentation approach
+         * and gathers limited data. The sampler is more useful for analyzing
+         * performance on a per-block basis.
          * @type {Profiler}
          */
         this.profiler = null;
+
+        /**
+         * Sampling profiler.
+         * @type {Sampler}
+         */
+        this.sampler = new Sampler(this);
 
         this.cloudOptions = {
             limit: 10
@@ -1272,7 +1281,7 @@ class Runtime extends RuntimeConstants {
                 }
                 // Collect monitored from package.
                 if (packageObject.getMonitored) {
-                    this.monitorBlockInfo = Object.assign({}, this.monitorBlockInfo, packageObject.getMonitored());
+                    Object.assign(this.monitorBlockInfo, packageObject.getMonitored());
                 }
 
                 this.compilerRegisterExtension(packageName, packageObject);
@@ -1414,6 +1423,9 @@ class Runtime extends RuntimeConstants {
         this._blockInfo.push(categoryInfo);
 
         this._fillExtensionCategory(categoryInfo, extensionInfo);
+
+        // Compiled scripts might want to use these new blocks.
+        this.resetAllCaches();
 
         for (const fieldTypeName in categoryInfo.customFieldTypes) {
             if (Object.prototype.hasOwnProperty.call(extensionInfo.customFieldTypes, fieldTypeName)) {
@@ -1940,7 +1952,6 @@ class Runtime extends RuntimeConstants {
                 alt: '*', // TODO remove this since we don't use collapsed blocks in scratch
                 flip_rtl: true
             }];
-            ++outLineNum;
         }
 
         const mutationAttrs = [];
@@ -2800,7 +2811,6 @@ class Runtime extends RuntimeConstants {
             // We do still want to preserve every asset having a unique ID.
             const originalCreateAsset = storage.createAsset;
             let assetIdCounter = 0;
-            // eslint-disable-next-line no-unused-vars
             storage.createAsset = function packagedCreateAsset (assetType, dataFormat, data, assetId, generateId) {
                 if (!assetId) {
                     assetId = (++assetIdCounter).toString();
@@ -3044,7 +3054,11 @@ class Runtime extends RuntimeConstants {
         // Remove any existing thread.
         for (let i = 0; i < this.threads.length; i++) {
             // Toggling a script that's already running turns it off
-            if (this.threads[i].topBlock === topBlockId && this.threads[i].status !== Thread.STATUS_DONE) {
+            if (
+                this.threads[i].target === opts.target &&
+                this.threads[i].topBlock === topBlockId &&
+                this.threads[i].status !== Thread.STATUS_DONE
+            ) {
                 const blockContainer = opts.target.blocks;
                 const opcode = blockContainer.getOpcode(blockContainer.getBlock(topBlockId));
 
@@ -3299,6 +3313,10 @@ class Runtime extends RuntimeConstants {
         if (target.isStage && !this._stageTarget) {
             this._stageTarget = target;
         }
+        if (target.isOriginal) {
+            // Compiled scripts may have outdated cross-target references.
+            this.resetAllCaches();
+        }
     }
 
     /**
@@ -3369,6 +3387,10 @@ class Runtime extends RuntimeConstants {
         });
         if (this._stageTarget === disposingTarget) {
             this._stageTarget = null;
+        }
+        if (disposingTarget.isOriginal) {
+            // Compiled scripts may have outdated cross-target references.
+            this.resetAllCaches();
         }
     }
 
@@ -3462,7 +3484,9 @@ class Runtime extends RuntimeConstants {
         interpolate.interpolate(this, progressInFrame);
 
         if (this.renderer) {
+            if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.RENDERER;
             this.renderer.draw();
+            if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.IDLE;
         }
     }
 
@@ -3480,6 +3504,8 @@ class Runtime extends RuntimeConstants {
      * inactive threads after each iteration.
      */
     _step () {
+        if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.RUNTIME;
+
         // followingCamera is a per-frame marker set by "go to [camera]".
         // Only clear it if at least one target used it in the previous frame.
         if (this._hasFollowingCameraTargets) {
@@ -3601,7 +3627,9 @@ class Runtime extends RuntimeConstants {
             // Checking for the animation frame loop is more reliable than using
             // interpolationEnabled in some edge cases
             if (!document.hidden && !this.frameLoop._interpolationAnimation) {
+                if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.RENDERER;
                 this.renderer.draw();
+                if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.RUNTIME;
             }
             if (this.profiler !== null) {
                 this.profiler.stop();
@@ -3626,6 +3654,8 @@ class Runtime extends RuntimeConstants {
         if (this.interpolationEnabled || targetHasInterpolation) {
             this._lastStepTime = now();
         }
+
+        if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.IDLE;
     }
 
     /**
@@ -3777,7 +3807,6 @@ class Runtime extends RuntimeConstants {
         return this.camera;
     }
 
-    // eslint-disable-next-line no-unused-vars
     setInEditor (inEditor) {
         // no-op
     }
@@ -3812,6 +3841,7 @@ class Runtime extends RuntimeConstants {
      * @param {string} options.procedureCode The ID of the block
      * @param {function} options.callback The callback, called with (args, BlockUtility). May return a promise.
      * @param {string[]} [options.arguments] Names of the arguments accepted. Optional if no arguments.
+     * @param {string[]} [options.argumentDefaults] Default values of the arguments.
      * @param {boolean} [options.hidden] True to not include this block in the block palette
      * @param {1|2} [options.return] 1 for round reporter, 2 for boolean reported, leave empty for statement.
      */
@@ -3821,7 +3851,10 @@ class Runtime extends RuntimeConstants {
         const argumentNames = options.arguments || [];
         const names = argumentNames;
         const ids = argumentNames.map((_, i) => `arg${i}`);
-        const defaults = argumentNames.map(() => '');
+        const argumentDefaults = options.argumentDefaults || [];
+        const defaults = argumentNames.map((_, i) => (
+            typeof argumentDefaults[i] === 'undefined' ? '' : `${argumentDefaults[i]}`
+        ));
         this.addonBlocks[procedureCode] = {
             namesIdsDefaults: [names, ids, defaults],
             ...options
@@ -3831,7 +3864,6 @@ class Runtime extends RuntimeConstants {
             const ID = 'a-b';
             let blockInfo = this._blockInfo.find(i => i.id === ID);
             if (!blockInfo) {
-                // eslint-disable-next-line max-len
                 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><path d="M14.92 1.053A13.835 13.835 0 0 0 1.052 14.919v18.162a13.835 13.835 0 0 0 13.866 13.866h18.162a13.835 13.835 0 0 0 13.866-13.866V14.919A13.835 13.835 0 0 0 33.081 1.053zm16.6 12.746L41.72 24 31.52 34.201l-3.276-3.275L35.17 24l-6.926-6.926Zm-15.116.073 3.278 3.278L12.83 24l6.926 6.926L16.48 34.2 6.28 24Z" style="fill:#29beb8;fill-opacity:1;stroke:none;stroke-width:1.51371;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"/></svg>';
                 blockInfo = {
                     id: ID,
@@ -3850,6 +3882,18 @@ class Runtime extends RuntimeConstants {
                 };
                 this._blockInfo.unshift(blockInfo);
             }
+
+            const argumentTypes = procedureCode.match(/%[nbs]/g) || [];
+            const shadows = argumentTypes.map((type, i) => {
+                if (defaults[i] === '' || (type !== '%s' && type !== '%n')) {
+                    return '';
+                }
+                const shadowType = type === '%n' ? 'math_number' : 'text';
+                const fieldName = type === '%n' ? 'NUM' : 'TEXT';
+                return `<value name="${xmlEscape(ids[i])}"><shadow type="${shadowType}">` +
+                    `<field name="${fieldName}">${xmlEscape(defaults[i])}</field></shadow></value>`;
+            }).join('');
+
             blockInfo.blocks.push({
                 info: {},
                 xml:
@@ -3859,7 +3903,7 @@ class Runtime extends RuntimeConstants {
                     ` argumentids="${xmlEscape(JSON.stringify(ids))}"` +
                     ` argumentdefaults="${xmlEscape(JSON.stringify(defaults))}"` +
                     `${options.return ? ` return="${xmlEscape(options.return.toString())}"` : ''}` +
-                    '></mutation></block>'
+                    `></mutation>${shadows}</block>`
             });
         }
 
@@ -4133,9 +4177,7 @@ class Runtime extends RuntimeConstants {
     visualReport (blockId, value, target) {
         if (typeof blockId === 'object') {
             console.warn('Legacy inputs, swap blockId and target.');
-            const temp = blockId;
-            blockId = target;
-            target = temp;
+            [blockId, value, target] = [value, target, blockId];
         }
         if (target !== this.getEditingTarget()) {
             console.warn('Tried to emit from a target other than the current editing target.');
@@ -4153,7 +4195,8 @@ class Runtime extends RuntimeConstants {
         this.emit(RuntimeConstants.VISUAL_REPORT, {
             id: blockId,
             value: (
-                (typeof reportValue === 'object') ? reportValue : Cast.toString(reportValue)),
+                (typeof reportValue === 'object') ? reportValue :
+                    Object.is(reportValue, -0) ? '-0' : Cast.toString(reportValue)),
             type: visualReportType || typeof reportValue,
             visualReportType: visualReportType
         });
@@ -4495,9 +4538,11 @@ class Runtime extends RuntimeConstants {
         const varType = (typeof optVarType === 'string') ? optVarType : Variable.SCALAR_TYPE;
         const allVariableNames = this.getAllVarNamesOfType(varType);
         const newName = StringUtil.unusedName(variableName, allVariableNames);
-        const variable = new Variable(optVarId || uid(), newName, varType);
+        const variable = Variable.create(optVarId || uid(), newName, varType);
         const stage = this.getTargetForStage();
         stage.variables[variable.id] = variable;
+        // Compiled scripts might want to use this new variable.
+        this.resetAllCaches();
         return variable;
     }
 
