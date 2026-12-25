@@ -4,6 +4,7 @@ const log = require('../util/log');
 const jsexecute = require('./jsexecute');
 const {StackOpcode, InputOpcode, InputType} = require('./enums.js');
 const oldCompilerCompatibility = require('./old-compiler-compatibility.js');
+const Sampler = require('../engine/tw-sampler.js');
 
 // These imports are used by jsdoc comments but eslint doesn't know that
 /* eslint-disable no-unused-vars */
@@ -65,11 +66,28 @@ class JSGenerator {
         this.localVariables = new VariablePool('a');
         this._setupVariablesPool = new VariablePool('b');
         this._setupVariables = {};
+        /**
+         * Maps runtime function name to its source code.
+         * @type {Map<string, string>}
+         */
+        this.runtimeFunctions = new Map();
+        this.usesTemporaryLocal = false;
 
         this.descendedIntoModulo = false;
         this.isInHat = false;
 
         this.debug = this.target.runtime.debug;
+
+        const sampler = this.target.runtime.sampler;
+        /**
+         * The current sampler, iff sampling is enabled.
+         * @type {import('../engine/tw-sampler.js')|null}
+         */
+        this.sampler = sampler.enableCommands ? sampler : null;
+        /**
+         * ID of the current command block being sampled.
+         */
+        this.currentSamplerLocation = -1;
 
         this.oldCompilerStub = new oldCompilerCompatibility.JSGeneratorStub(this);
     }
@@ -113,6 +131,10 @@ class JSGenerator {
      */
     descendInput (block) {
         if (this.target.runtime.compilerData.compileFns.has(block.opcode)) {
+            if (block.opcode === 'data.itemnumoflist') {
+                // The registry emitter expects a one-based result and a Variable, not its array.
+                this.runtimeFunctions.set('listIndexOf', `var listIndexOf = (list, item) => ${this.use('listFind')}(list.value, item) + 1`);
+            }
             return this.target.runtime.compilerData.compileFns.get(block.opcode)(this, block, true);
         }
         const node = block.inputs;
@@ -124,18 +146,22 @@ class JSGenerator {
             return `(${this.descendAddonCall(node)})`;
 
         case InputOpcode.CAST_BOOLEAN:
-            return `asBoolean(${this.descendInput(node.target)})`;
+            return `${this.use('toBoolean')}(${this.descendInput(node.target)})`;
         case InputOpcode.CAST_NUMBER:
-            if (node.target.isAlwaysType(InputType.BOOLEAN_INTERPRETABLE)) {
-                return `(+${this.descendInput(node.target.toType(InputType.BOOLEAN))})`;
+            if (node.target.isAlwaysType(InputType.BOOLEAN)) {
+                return `(+${this.descendInput(node.target)})`;
             }
+            this.usesTemporaryLocal = true;
             if (node.target.isAlwaysType(InputType.NUMBER_OR_NAN)) {
-                return `toNotNaN(${this.descendInput(node.target)})`;
+                return `((t = ${this.descendInput(node.target)}) === t ? t : 0)`;
             }
-            return `toNotNaN(+${this.descendInput(node.target)})`;
+            return `((t = +${this.descendInput(node.target)}) === t ? t : 0)`;
         case InputOpcode.CAST_NUMBER_OR_NAN:
             return `(+${this.descendInput(node.target)})`;
         case InputOpcode.CAST_NUMBER_INDEX:
+            if (node.target.isAlwaysType(InputType.NUMBER_INDEX | InputType.NUMBER_NAN)) {
+                return `(${this.descendInput(node.target)} || 0)`;
+            }
             return `(${this.descendInput(node.target.toType(InputType.NUMBER_OR_NAN))} | 0)`;
         case InputOpcode.CAST_STRING:
             if (node.target.isSometimesType(InputType.OBJECTLIKE)) {
@@ -172,7 +198,7 @@ class JSGenerator {
                     const substackReturn = this.localVariables.next();
                     source += `const ${substackReturn} = (yield* (function*() {\n`;
                     source += this.descendStackForSource(node.substacks[index], _frame);
-                    source += `return \"\";\n`;
+                    source += 'return "";\n';
                     source += `})());\n`;
                     source += `${branchVariable}.stackFrame.returnValue = ${substackReturn};\n`;
                     source += `${branchVariable}.returnValue = ${substackReturn};\n`;
@@ -263,7 +289,8 @@ class JSGenerator {
                     }${
                         `${branchVariable}.isLoop = globalState.blockUtility._startedBranch[0][1];\n`
                     };globalState.blockUtility._startedBranch.shift();` :
-                    `${branchVariable}.branch = +(${branchVariable}.returnValue);\n`
+                    `${branchVariable}.branch = +(${branchVariable}.returnValue);\n` +
+                    `if (!${branchVariable}.branch) break;\n`
                 };\n`;
                 this.source += `switch (${branchVariable}.branch) {\n`;
                 for (const index in node.substacks) {
@@ -277,7 +304,7 @@ class JSGenerator {
                         const substackReturn = this.localVariables.next();
                         this.source += `const ${substackReturn} = (yield* (function*() {\n`;
                         this.source += this.descendStackForSource(node.substacks[index], _frame);
-                        this.source += `return \"\";\n`;
+                        this.source += 'return "";\n';
                         this.source += `})());\n`;
                         this.source += `${branchVariable}.stackFrame.returnValue = ${substackReturn};\n`;
                         this.source += `${branchVariable}.returnValue = ${substackReturn};\n`;
@@ -397,10 +424,25 @@ class JSGenerator {
         // TODO: allow if/else to inherit values
         this.pushFrame(frame);
 
+        const parentSamplerLocation = this.currentSamplerLocation;
+
         for (let i = 0; i < stack.blocks.length; i++) {
             frame.isLastBlock = i === stack.blocks.length - 1;
-            this.descendStackedBlock(stack.blocks[i]);
+            const block = stack.blocks[i];
+
+            if (this.sampler && block.blockId) {
+                this.currentSamplerLocation = this.sampler.blockToLocation(this.script.targetId, block.blockId);
+                this.source += `pc[0] = ${this.currentSamplerLocation};\n`;
+            }
+
+            this.descendStackedBlock(block);
         }
+
+        // Attribute the loop condition and yield back to the loop block itself.
+        if (this.sampler && frame.isLoop) {
+            this.source += `pc[0] = ${parentSamplerLocation};\n`;
+        }
+        this.currentSamplerLocation = parentSamplerLocation;
 
         // Leaving a stack -- any assumptions made in the current stack do not apply outside of it
         // TODO: in if/else this might create an extra unused object
@@ -441,7 +483,26 @@ class JSGenerator {
         const inputs = this.descendInputRecord(node.arguments);
         const blockFunction = `runtime.getAddonBlock("${sanitize(node.code)}").callback`;
         const blockId = `"${sanitize(node.blockId)}"`;
-        return `yield* executeInCompatibilityLayer(${inputs}, ${blockFunction}, ${this.isWarp}, false, ${blockId})`;
+        return `yield* ${this.use('executeInCompatibilityLayer')}(${inputs}, ${blockFunction}, ${this.isWarp}, false, ${blockId})`;
+    }
+
+    /**
+     * @param {string} name Name from jsexecute.
+     * @param {string} [suffix] To get a separate copy of the function.
+     * @returns {string} Name of function at runtime.
+     */
+    use (name, suffix) {
+        return jsexecute.addRuntimeFunction(this.runtimeFunctions, name, suffix);
+    }
+
+    /**
+     * Use a copy of a function specific to one list.
+     * @param {string} name Name from jsexecute.
+     * @param {*} list List object, from the IR node.
+     * @returns {string} Name of function at runtime.
+     */
+    useList (name, list) {
+        return this.use(name, `_${this.referenceVariable(list)}`);
     }
 
     /**
@@ -459,12 +520,12 @@ class JSGenerator {
 
     retire () {
         // After running retire() (sets thread status and cleans up some unused data), we need to return to the event loop.
-        // When in a procedure, return will only send us back to the previous procedure, so instead we yield back to the sequencer.
-        // Outside of a procedure, return will correctly bring us back to the sequencer.
+        // In procedures return just goes back 1 layer of the stack, so instead we throw a magic value that the runtime will
+        // know to ignore.
         if (this.isProcedure) {
-            this.source += 'retire(); yield;\n';
+            this.source += `${this.use('retire')}(); throw ${jsexecute.RETIRE_MAGIC};\n`;
         } else {
-            this.source += 'retire(); return;\n';
+            this.source += `${this.use('retire')}(); return;\n`;
         }
     }
 
@@ -483,6 +544,9 @@ class JSGenerator {
         if (!this.isWarp) {
             this.source += 'yield;\n';
             this.yielded();
+            if (this.sampler) {
+                this.source += `pc[0] = ${this.currentSamplerLocation};\n`;
+            }
         }
     }
 
@@ -491,11 +555,17 @@ class JSGenerator {
      */
     yieldStuckOrNotWarp () {
         if (this.isWarp) {
-            this.source += 'if (isStuck()) yield;\n';
+            if (this.sampler) {
+                this.source += `pc[0] = ${Sampler.WARP_TIMER};\n`;
+            }
+            this.source += `if (${this.use('isStuck')}()) yield;\n`;
         } else {
             this.source += 'yield;\n';
         }
         this.yielded();
+        if (this.sampler) {
+            this.source += `pc[0] = ${this.currentSamplerLocation};\n`;
+        }
     }
 
     yielded () {
@@ -522,7 +592,7 @@ class JSGenerator {
     generateCompatibilityLayerCall (node, setFlags, frameName = null) {
         const opcode = node.opcode;
 
-        let result = 'yield* executeInCompatibilityLayer({';
+        let result = `yield* ${this.use('executeInCompatibilityLayer')}({`;
 
         for (const inputName of Object.keys(node.inputs)) {
             const input = node.inputs[inputName];
@@ -597,31 +667,19 @@ class JSGenerator {
     createScriptFactory () {
         let script = '';
 
-        // Debug: Make the definition run in the target where it was defined (if its a procedure),
-        //        instead of the caller target.
-        const DBG_EXECUTE_IN_DEFTARGET = false;
-
         // Setup the factory
-        script += `(function ${this.getScriptFactoryName()}(thread) { `;
-        script += 'const runtime = thread.target.runtime; ';
-        script += `const target = ${this.isProcedure ? `${
-            this.target.id === this.script.targetId ? 'thread.target' : `runtime.getTargetById("${
-                DBG_EXECUTE_IN_DEFTARGET ? this.script.targetId : this.target.id
-            }")`
-        }` : 'thread.target'}; `;
-        script += `const deftarget = ${this.isProcedure ? `${
-            this.target.id === this.script.targetId ? 'thread.target' : `runtime.getTargetById("${
-                DBG_EXECUTE_IN_DEFTARGET ? this.target.id : this.script.targetId
-            }")`
-        }` : 'thread.target'}; `;
-        script += 'const stage = runtime.getTargetForStage();\n';
-        for (const varValue of Object.keys(this._setupVariables)) {
-            const varName = this._setupVariables[varValue];
-            script += `const ${varName} = ${varValue};\n`;
+        script += `(function ${this.getScriptFactoryName()}(target, getProcedure, setFunction) { `;
+        script += 'var runtime = target.runtime; ';
+        script += 'var stage = runtime.getTargetForStage();\n';
+        script += this.isProcedure && this.target.sprite.clones[0].id !== this.script.targetId ?
+            `var deftarget = runtime.getTargetById("${sanitize(this.script.targetId)}");\n` :
+            'var deftarget = target;\n';
+        if (this.sampler) {
+            script += 'var pc = runtime.sampler.pc;\n';
         }
 
         // Generated script
-        script += 'return ';
+        script += 'setFunction(';
         if (this.script.yields) {
             script += `function* `;
         } else {
@@ -638,20 +696,44 @@ class JSGenerator {
         }
         script += ') {\n';
 
+        if (this.usesTemporaryLocal) {
+            script += 'let t;\n';
+        }
+        // Registered generators refer to the current thread by name. Never capture
+        // it in the factory, whose function is shared by all threads on the target.
+        script += 'const thread = globalState.thread;\n';
         if (this.isProcedure) {
-            script += 'const procedureReturnV = [false, null]; ';
+            script += 'const procedureReturnV = [false, null];\n';
+        } else if (Object.keys(this.ir.procedures).length) {
+            script += 'thread.procedures = procedures;\n';
         }
 
         script += this.source;
 
-        script += '}; })';
+        script += '});\n';
+
+        if (!this.isProcedure && Object.keys(this.ir.procedures).length) {
+            // Bind the fork handlers' procedure table once per entry and target,
+            // after publishing this function, as required by the recursive factory ABI.
+            script += 'var procedures = Object.create(null);\n';
+            for (const variant of Object.keys(this.ir.procedures)) {
+                const key = `"${sanitize(variant)}"`;
+                script += `procedures[${key}] = getProcedure(${key});\n`;
+            }
+        }
+        for (const varValue of Object.keys(this._setupVariables)) {
+            const varName = this._setupVariables[varValue];
+            script += `var ${varName} = ${varValue};\n`;
+        }
+
+        script += '})';
 
         return script;
     }
 
     /**
      * Compile this script.
-     * @param {?IntermediateScript} parentScript
+     * @param {?Function} parentScript Compiled entry factory for fork procedure handlers.
      * @returns {Function} The factory function for the script.
      */
     compile (parentScript) {
@@ -663,7 +745,7 @@ class JSGenerator {
         this.stopScript();
 
         const factory = this.createScriptFactory();
-        const fn = jsexecute.scopedEval(factory);
+        const fn = jsexecute.scopedEval(factory, this.runtimeFunctions);
 
         if (this.debug) {
             log.info(`JS: ${this.target.getName()}: compiled ${this.script.procedureCode || 'script'}`, factory);

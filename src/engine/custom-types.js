@@ -260,7 +260,6 @@ class TargetValue extends CustomType {
         };
     }
 
-    // eslint-disable-next-line require-jsdoc
     [Symbol.toPrimitive] () {
         return this.toString();
     }

@@ -1,50 +1,44 @@
 const ScratchCommon = require('../../src/extension-support/tw-extension-api-common');
-const {test} = require('tap');
+const {test} = require('node:test');
+const assert = require('node:assert');
 
-test('ArgumentType', t => {
-    t.equal(ScratchCommon.ArgumentType.ANGLE, 'angle');
-    t.end();
+test('ArgumentType', () => {
+    assert.strictEqual(ScratchCommon.ArgumentType.ANGLE, 'angle');
 });
 
-test('BlockType', t => {
-    t.equal(ScratchCommon.BlockType.BOOLEAN, 'Boolean');
-    t.end();
+test('BlockType', () => {
+    assert.strictEqual(ScratchCommon.BlockType.BOOLEAN, 'Boolean');
 });
 
-test('TargetType', t => {
-    t.equal(ScratchCommon.TargetType.SPRITE, 'sprite');
-    t.end();
+test('TargetType', () => {
+    assert.strictEqual(ScratchCommon.TargetType.SPRITE, 'sprite');
 });
 
-test('Cast', t => {
+test('Cast', () => {
     // Cast is thoroughly tested elsewhere. We just want to make sure that the public methods
     // don't get deleted unexpectedly.
-    t.equal(ScratchCommon.Cast.toNumber('5'), 5);
-    t.equal(ScratchCommon.Cast.toBoolean('true'), true);
-    t.equal(ScratchCommon.Cast.toString('something'), 'something');
-    t.same(ScratchCommon.Cast.toRgbColorList('#abcdef'), [0xab, 0xcd, 0xef]);
-    t.same(ScratchCommon.Cast.toRgbColorObject('#abcdef'), {r: 0xab, g: 0xcd, b: 0xef});
-    t.equal(ScratchCommon.Cast.isWhiteSpace(''), true);
-    t.equal(ScratchCommon.Cast.compare(1, 2), -1);
-    t.equal(ScratchCommon.Cast.isInt(5.5), false);
-    t.type(ScratchCommon.Cast.LIST_INVALID, 'string');
-    t.type(ScratchCommon.Cast.LIST_ALL, 'string');
-    t.equal(ScratchCommon.Cast.toListIndex('1.5', 10, false), 1);
-    t.end();
+    assert.strictEqual(ScratchCommon.Cast.toNumber('5'), 5);
+    assert.strictEqual(ScratchCommon.Cast.toBoolean('true'), true);
+    assert.strictEqual(ScratchCommon.Cast.toString('something'), 'something');
+    assert.deepEqual(ScratchCommon.Cast.toRgbColorList('#abcdef'), [0xab, 0xcd, 0xef]);
+    assert.deepEqual(ScratchCommon.Cast.toRgbColorObject('#abcdef'), {r: 0xab, g: 0xcd, b: 0xef});
+    assert.strictEqual(ScratchCommon.Cast.isWhiteSpace(''), true);
+    assert.strictEqual(ScratchCommon.Cast.compare(1, 2), -1);
+    assert.strictEqual(ScratchCommon.Cast.isInt(5.5), false);
+    assert.strictEqual(typeof ScratchCommon.Cast.LIST_INVALID, 'string');
+    assert.strictEqual(typeof ScratchCommon.Cast.LIST_ALL, 'string');
+    assert.strictEqual(ScratchCommon.Cast.toListIndex('1.5', 10, false), 1);
 });
 
-test('external', t => {
+test('external', async () => {
     // has more tests in separate file, mostly just making sure that external exists at all
-    ScratchCommon.external.fetch('data:text/plain;,test').then(r => {
-        r.text().then(text => {
-            t.equal(text, 'test');
-            t.end();
-        });
-    });
+    const r = await ScratchCommon.external.fetch('data:text/plain;,test');
+    const text = await r.text();
+    assert.strictEqual(text, 'test');
 });
 
-test('getOrderedExtendableValues', t => {
-    t.same(
+test('getOrderedExtendableValues', () => {
+    assert.deepStrictEqual(
         ScratchCommon.getOrderedExtendableValues(
             {NUM2: '2', mutation: {argumentids: '["NUM","NUM2"]'}, NUM: '1'},
             ['NUM']
@@ -52,7 +46,7 @@ test('getOrderedExtendableValues', t => {
         ['1', '2']
     );
 
-    t.same(
+    assert.deepStrictEqual(
         ScratchCommon.getOrderedExtendableValues(
             {NUM: '1', mutation: {argumentids: '["NUM","NUM2","LABEL"]'}},
             ['NUM'],
@@ -61,24 +55,22 @@ test('getOrderedExtendableValues', t => {
         ['1', 0]
     );
 
-    t.same(
+    assert.deepStrictEqual(
         ScratchCommon.getOrderedExtendableValues(null),
         []
     );
-
-    t.end();
 });
 
-test('extendable block helper API', t => {
-    t.equal(ScratchCommon.ExtenderInputType.INPUT_VALUE, 'input_value');
-    t.equal(ScratchCommon.ExtenderInputType.INPUT_DUMMY, 'input_dummy');
-    t.equal(ScratchCommon.ExtenderInputType.INPUT_STATEMENT, 'input_statement');
+test('extendable block helper API', () => {
+    assert.strictEqual(ScratchCommon.ExtenderInputType.INPUT_VALUE, 'input_value');
+    assert.strictEqual(ScratchCommon.ExtenderInputType.INPUT_DUMMY, 'input_dummy');
+    assert.strictEqual(ScratchCommon.ExtenderInputType.INPUT_STATEMENT, 'input_statement');
 
     const definition = ScratchCommon.defineExtendableInput(
         ScratchCommon.ExtenderInputType.INPUT_VALUE,
         {shadow: 'math_number', field: 'NUM', check: 'Number'}
     );
-    t.same(definition, {
+    assert.deepStrictEqual(definition, {
         type: 'input_value',
         shadow: 'math_number',
         field: 'NUM',
@@ -92,11 +84,11 @@ test('extendable block helper API', t => {
         {opcode: 'sum', text: 'sum [NUM] + [NUM2]'},
         {starts: [definition], proceeds: []}
     );
-    t.equal(block.opcode, 'sum');
-    t.same(block.extendable.starts, [definition]);
+    assert.strictEqual(block.opcode, 'sum');
+    assert.deepStrictEqual(block.extendable.starts, [definition]);
 
     const dummy = ScratchCommon.Extendable.dummy('+');
-    t.same(dummy, {
+    assert.deepStrictEqual(dummy, {
         type: 'input_dummy',
         shadow: null,
         field: null,
@@ -107,14 +99,12 @@ test('extendable block helper API', t => {
     });
 
     const value = ScratchCommon.Extendable.value({shadow: 'math_number', field: 'NUM'});
-    t.equal(value.type, 'input_value');
-    t.equal(value.shadow, 'math_number');
+    assert.strictEqual(value.type, 'input_value');
+    assert.strictEqual(value.shadow, 'math_number');
 
     const blockViaNamespace = ScratchCommon.Extendable.block(
         {opcode: 'sum2'},
         {starts: [value], proceeds: [dummy]}
     );
-    t.same(blockViaNamespace.extendable.proceeds[0], dummy);
-
-    t.end();
+    assert.deepStrictEqual(blockViaNamespace.extendable.proceeds[0], dummy);
 });

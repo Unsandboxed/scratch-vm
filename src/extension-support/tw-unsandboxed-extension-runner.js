@@ -4,8 +4,7 @@ const createScratchX = require('./tw-scratchx-compatibility-layer');
 const AsyncLimiter = require('../util/async-limiter');
 const createTranslate = require('./tw-l10n');
 const staticFetch = require('../util/tw-static-fetch');
-
-/* eslint-disable require-await */
+const loadScriptElement = require('./tw-load-script-element');
 
 const E = {};
 
@@ -75,7 +74,6 @@ E.setupUnsandboxedExtensionAPI = (vm, pre) => new Promise(resolve => {
             return false;
         }
         // Always reject protocols that would allow code execution.
-        // eslint-disable-next-line no-script-url
         if (parsed.protocol === 'javascript:') {
             return false;
         }
@@ -88,7 +86,6 @@ E.setupUnsandboxedExtensionAPI = (vm, pre) => new Promise(resolve => {
             return false;
         }
         // Always reject protocols that would allow code execution.
-        // eslint-disable-next-line no-script-url
         if (parsed.protocol === 'javascript:') {
             return false;
         }
@@ -110,6 +107,10 @@ E.setupUnsandboxedExtensionAPI = (vm, pre) => new Promise(resolve => {
         if (!parsed) {
             return false;
         }
+        // Embedding javascript: can execute code in the embedding page's origin.
+        if (parsed.protocol === 'javascript:') {
+            return false;
+        }
         return vm.securityManager.canEmbed(parsed.href);
     };
 
@@ -119,7 +120,6 @@ E.setupUnsandboxedExtensionAPI = (vm, pre) => new Promise(resolve => {
             return false;
         }
         // Always reject protocols that would allow code execution.
-        // eslint-disable-next-line no-script-url
         if (parsed.protocol === 'javascript:') {
             return false;
         }
@@ -208,13 +208,7 @@ E.teardownUnsandboxedExtensionAPI = () => {
  */
 E.loadUnsandboxedExtension = (extensionURL, vm) => new Promise((resolve, reject) => {
     E.setupUnsandboxedExtensionAPI(vm).then(resolve);
-
-    const script = document.createElement('script');
-    script.onerror = () => {
-        reject(new Error(`Error in unsandboxed script ${extensionURL}. Check the console for more information.`));
-    };
-    script.src = extensionURL;
-    document.body.appendChild(script);
+    loadScriptElement(extensionURL).catch(reject);
 }).then(objects => {
     E.teardownUnsandboxedExtensionAPI();
     return objects;

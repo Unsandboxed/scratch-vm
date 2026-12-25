@@ -102,7 +102,7 @@ class MonitorRecord {
 
     /**
      * @param {JSDelta} delta
-     * @returns {boolean} true if modified
+     * @returns {boolean} true if any non-value field was modified
      */
     merge (delta) {
         let didChange = false;
@@ -129,7 +129,7 @@ class MonitorRecord {
 
         if (defined(delta.value) && !Object.is(this.value, delta.value)) {
             this.value = delta.value;
-            didChange = true;
+            // Value changes intentionally do not dirty MonitorState; UIs poll values on AFTER_EXECUTE.
         }
 
         if (defined(delta.params) && !Object.is(this.params, delta.params)) {

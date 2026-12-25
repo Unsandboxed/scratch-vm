@@ -64,8 +64,6 @@ class ScriptTreeGenerator {
         /** @private */
         this.globalTarget = this.target.runtime.getTargetById(targetId) || this.target;
         /** @private */
-        this.targetId = targetId;
-        /** @private */
         this.blocks = this.globalTarget.blocks;
         /** @private */
         this.localBlocks = this.target.blocks;
@@ -116,7 +114,6 @@ class ScriptTreeGenerator {
         this.script.procedureVariant = procedureVariant;
         this.script.procedureCode = procedureCode;
         this.script.isProcedure = true;
-        this.script.yields = false;
 
         const paramNamesIdsAndDefaults = this.blocks.getProcedureParamNamesIdsAndDefaults(procedureCode);
         if (paramNamesIdsAndDefaults === null) {
@@ -252,8 +249,25 @@ class ScriptTreeGenerator {
         }
 
         if (this.runtime.compilerData.inputs.has(block.opcode)) {
-            block = this.runtime.compilerData.inputs.get(block.opcode).stg(this, block, preserveStrings, true);
-            return block;
+            // Legacy projects may store a non-string argument name. Normalize for the
+            // registered handler without modifying the serialized block.
+            if ((block.opcode === 'argument_reporter_string_number' || block.opcode === 'argument_reporter_boolean') &&
+                typeof block.fields.VALUE.value !== 'string') {
+                const field = block.fields.VALUE;
+                block = {...block, fields: {...block.fields, VALUE: {...field, value: String(field.value)}}};
+            }
+            const registration = this.runtime.compilerData.inputs.get(block.opcode);
+            if (block.opcode === 'operator_mathop') {
+                // The shared registration narrows its type for e.g. floor. Restore it
+                // before the next (possibly enclosing) mathop chooses its result type.
+                const previousType = registration.type;
+                try {
+                    return registration.stg(this, block, preserveStrings, true);
+                } finally {
+                    registration.type = previousType;
+                }
+            }
+            return registration.stg(this, block, preserveStrings, true);
         }
 
         const opcodeFunction = this.runtime.getOpcodeFunction(block.opcode);
@@ -355,6 +369,8 @@ class ScriptTreeGenerator {
             }
 
             const node = this.descendStackedBlock(block);
+            node.blockId = blockId;
+
             this.script.yields = this.script.yields || node.yields;
             result.blocks.push(node);
 
@@ -479,9 +495,10 @@ class ScriptTreeGenerator {
             return null;
         }
         try {
+            const input = this.descendInput(block);
             return new IntermediateStackBlock(StackOpcode.VISUAL_REPORT, {
-                input: this.descendInput(block)
-            });
+                input
+            }, input.yields);
         } catch (e) {
             console.error('Failed to descend visual report.', e);
             return null;
@@ -594,7 +611,7 @@ class ScriptTreeGenerator {
         }
 
         // Create it locally...
-        const newVariable = new Variable(id, name, type, false, false);
+        const newVariable = Variable.create(id, name, type, false);
 
         // Intentionally not using newVariable.id so that this matches vanilla Scratch quirks regarding
         // handling of null variable IDs.
@@ -606,10 +623,13 @@ class ScriptTreeGenerator {
             // sprite.clones has all instances of this sprite including the original and all clones
             for (const clone of target.sprite.clones) {
                 if (!Object.prototype.hasOwnProperty.call(clone.variables, id)) {
-                    clone.variables[String(id)] = new Variable(id, name, type, false, false);
+                    clone.variables[String(id)] = Variable.createSibling(newVariable, id, name, type, false);
                 }
             }
         }
+
+        // Compiled scripts might want to use this new variable.
+        target.runtime.resetAllCaches();
 
         return {
             scope: 'target',
@@ -774,8 +794,10 @@ class ScriptTreeGenerator {
             // interpreter parity, but the reuslt is ignored.
             const opcodeFunction = this.runtime.getOpcodeFunction(opcode);
             if (opcodeFunction) {
+                const hat = this.descendCompatLayerStack(hatBlock);
+                this.script.yields = this.script.yields || hat.yields;
                 return new IntermediateStack([
-                    this.descendCompatLayerStack(hatBlock),
+                    hat,
                     ...this.walkStack(nextBlock).blocks
                 ]);
             }
@@ -872,7 +894,9 @@ class ScriptTreeGenerator {
             }
         }
 
-        this.script.targetId = this.targetId;
+        // Procedure IR is shared by clones. Keep a stable definition owner, not
+        // the id of whichever clone happened to populate the cache first.
+        this.script.targetId = this.globalTarget.sprite.clones[0].id;
 
         return this.script;
     }
@@ -958,15 +982,15 @@ class IRGenerator {
 
         // Compile any required procedures.
         // As procedures can depend on other procedures, this process may take several iterations.
-        const procedureTreeCache = this.blocks._cache.compiledProcedures;
+        const procedureTreeCache = this.blocks._cache.intermediateProcedures;
         while (this.proceduresToCompile.size > 0) {
             this.compilingProcedures = this.proceduresToCompile;
             this.proceduresToCompile = new Map();
 
             // eslint-disable-next-line no-shadow
             for (const [procedureVariant, [target, definitionId]] of this.compilingProcedures.entries()) {
-                if (procedureTreeCache[procedureVariant]) {
-                    const result = procedureTreeCache[procedureVariant];
+                if (procedureTreeCache.has(procedureVariant)) {
+                    const result = procedureTreeCache.get(procedureVariant);
                     this.procedures[procedureVariant] = result;
                     this.addProcedureDependencies(result.dependedProcedures);
                 } else {
@@ -976,7 +1000,7 @@ class IRGenerator {
                     if (isWarp) generator.enableWarp();
                     const compiledProcedure = this.generateScriptTree(generator, definitionId);
                     this.procedures[procedureVariant] = compiledProcedure;
-                    procedureTreeCache[procedureVariant] = compiledProcedure;
+                    procedureTreeCache.set(procedureVariant, compiledProcedure);
                 }
             }
         }

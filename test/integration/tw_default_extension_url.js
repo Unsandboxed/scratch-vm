@@ -1,9 +1,24 @@
-const {test} = require('tap');
+const {test} = require('node:test');
+const assert = require('node:assert');
 const VirtualMachine = require('../../src/virtual-machine');
 
-test('Loading project uses default extension URLs', t => {
-    t.plan(1);
+test('Local development extensions load only after all project permissions are granted', async () => {
+    const vm = new VirtualMachine();
+    const localURL = 'http://localhost:8000/local.js';
+    const otherURL = 'https://example.com/other.js';
+    vm._getUnsandboxedDevExtensionURL = id => id === 'local' ? localURL : null;
+    vm._isUnsandboxedDevServerReachable = () => true;
+    const loaded = [];
+    vm.extensionManager.loadExtensionURL = url => loaded.push(url);
+    vm.securityManager.canLoadExtensionFromProject = url => url === localURL;
+    await assert.rejects(vm._loadExtensions(['local', 'other'], new Map([['other', otherURL]])),
+        /Permission to load extension denied: other/);
+    assert.deepStrictEqual(loaded, []);
+    await vm._loadExtensions(['local']);
+    assert.deepStrictEqual(loaded, [localURL]);
+});
 
+test('Loading project uses default extension URLs', async () => {
     const vm = new VirtualMachine();
     const events = [];
     vm.securityManager.canLoadExtensionFromProject = url => {
@@ -15,7 +30,7 @@ test('Loading project uses default extension URLs', t => {
         return Promise.resolve();
     };
 
-    vm.loadProject({
+    await vm.loadProject({
         targets: [
             {
                 isStage: true,
@@ -91,14 +106,12 @@ test('Loading project uses default extension URLs', t => {
             vm: '0.2.0',
             agent: ''
         }
-    }).then(() => {
-        t.same(events, [
-            'canLoadExtensionFromProject https://extensions.turbowarp.org/lab/text.js',
-            'loadExtensionURL https://extensions.turbowarp.org/lab/text.js',
-            'canLoadExtensionFromProject https://example.com/box2d.js',
-            'loadExtensionURL https://example.com/box2d.js'
-        ]);
-
-        t.end();
     });
+    assert.deepEqual(events, [
+        // All permission checks happen before any extensions are loaded
+        'canLoadExtensionFromProject https://extensions.turbowarp.org/lab/text.js',
+        'canLoadExtensionFromProject https://example.com/box2d.js',
+        'loadExtensionURL https://extensions.turbowarp.org/lab/text.js',
+        'loadExtensionURL https://example.com/box2d.js'
+    ]);
 });

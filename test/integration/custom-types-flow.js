@@ -1,6 +1,5 @@
 const tap = require('tap');
 const {test} = tap;
-const VirtualMachine = require('../../src/virtual-machine');
 const RenderedTarget = require('../../src/sprites/rendered-target');
 
 test('RenderedTarget toValue() converts to sprite custom type', t => {

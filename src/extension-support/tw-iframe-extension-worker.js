@@ -54,7 +54,6 @@ class IframeExtensionWorker {
 
         window.addEventListener('message', this._onWindowMessage.bind(this));
         const blob = new Blob([
-            // eslint-disable-next-line max-len
             `<!DOCTYPE html><body><script>window.__WRAPPED_IFRAME_ID__=${JSON.stringify(this.id)};${E.frameSource}</script></body>`
         ], {
             type: 'text/html; charset=utf-8'

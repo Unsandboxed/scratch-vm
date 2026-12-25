@@ -1157,7 +1157,7 @@ class Boost {
         }
 
         // Set input format for tilt or distance sensor
-        let mode = null;
+        let mode;
         let delta = 1;
 
         switch (type) {
@@ -1920,7 +1920,7 @@ class Scratch3BoostBlocks {
      * @return {number} - returns the motor's position.
      */
     getMotorPosition (args) {
-        let portID = null;
+        let portID;
         switch (args.MOTOR_REPORTER_ID) {
 
         case BoostMotorLabel.A:

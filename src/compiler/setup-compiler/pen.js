@@ -1,6 +1,9 @@
 // @ts-check
+const Color = require('../../util/color');
+
 module.exports = function (compilerData, {
     IntermediateStackBlock,
+    Cast, InputOpcode,
     InputType,
     PEN_EXT, PEN_STATE
 }) {
@@ -68,9 +71,11 @@ module.exports = function (compilerData, {
         input: false
     });
     compilerData.registerBlock('pen_setPenColorToColor', function (stg, block) {
-        return new IntermediateStackBlock(this.ir_opcode, {
-            color: stg.descendInputOfBlock(block, 'COLOR')
-        });
+        let color = stg.descendInputOfBlock(block, 'COLOR');
+        if (color.opcode === InputOpcode.CONSTANT && `${color.inputs.value}`.startsWith('#')) {
+            color = stg.createConstantInput(Color.rgbToDecimal(Cast.toRgbColorObject(color.inputs.value)));
+        }
+        return new IntermediateStackBlock(this.ir_opcode, {color});
     }, function (jsg, block) {
         jsg.source += `${PEN_EXT}._setPenColorToColor(${
             jsg.descendInput(block.inputs.color)

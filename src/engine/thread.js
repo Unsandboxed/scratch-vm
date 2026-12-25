@@ -1,4 +1,3 @@
-const log = require('../util/log');
 const uid = require('../util/uid');
 const {UnmanagedTemporaryStorageProvider} = require('../io/storage');
 
@@ -333,13 +332,14 @@ class Thread {
         this.timer = null;
         /**
          * The thread's generator.
-         * @type {Generator}
+         * @type {?Generator}
          */
         this.generator = null;
         /**
-         * @type {Object.<string, import('../compiler/compile').CompiledScript>}
+         * The entry point of a compiled thread which does not yield.
+         * @type {?Function}
          */
-        this.procedures = null;
+        this.compiledFunction = null;
         this.executableHat = false;
         this.compatibilityStackFrame = null;
 
@@ -581,8 +581,8 @@ class Thread {
         const blocks = this.blockContainer; const stackFrame = this.peekStackFrame();
 
         if (!stackFrame._breakData) {
-            let frameData = false;
-            if (!(frameData = Thread.getLoopFrame(this))) return;
+            const frameData = Thread.getLoopFrame(this);
+            if (!frameData) return;
             const loopFrameBlock = frameData[0];
             const afterLoop = blocks.getBlock(loopFrameBlock).next;
             stackFrame._breakData = {loopFrameBlock, afterLoop};
@@ -619,8 +619,8 @@ class Thread {
         const blocks = this.blockContainer; const stackFrame = this.peekStackFrame();
 
         if (!stackFrame._continueData) {
-            let frameData = false;
-            if (!(frameData = Thread.getLoopFrame(this))) return;
+            const frameData = Thread.getLoopFrame(this);
+            if (!frameData) return;
             stackFrame._continueData = frameData[0];
         }
 
@@ -749,6 +749,26 @@ class Thread {
     }
 
     /**
+     * Get this thread's compiled script.
+     * @returns {import('../compiler/compile').CompiledScript|null} null if error
+     */
+    getCompiledScript () {
+        // importing the compiler here avoids circular dependency issues
+        const compile = require('../compiler/compile');
+
+        // clicked scripts get compiled uniquely so they never use the cache
+        if (this.stackClick) {
+            return compile(this);
+        }
+
+        const {compiledScripts} = this.blockContainer._cache;
+        if (!compiledScripts.has(this.topBlock)) {
+            compiledScripts.set(this.topBlock, compile(this));
+        }
+        return compiledScripts.get(this.topBlock);
+    }
+
+    /**
      * Attempt to compile this thread.
      */
     tryCompile () {
@@ -756,52 +776,17 @@ class Thread {
             return;
         }
 
-        // importing the compiler here avoids circular dependency issues
-        const compile = require('../compiler/compile');
-
         this.triedToCompile = true;
 
-        // stackClick === true disables hat block generation
-        // It would be great to cache these separately, but for now it's easiest to just disable them to avoid
-        // cached versions of scripts breaking projects.
-        const canCache = !this.stackClick;
-
-        const topBlock = this.topBlock;
-        // Flyout blocks are stored in a special block container.
-        const blocks = this.blockContainer.getBlock(topBlock) ? this.blockContainer : this.target.runtime.flyoutBlocks;
-        const cachedResult = canCache && blocks.getCachedCompileResult(topBlock);
-        // If there is a cached error, do not attempt to recompile.
-        if (cachedResult && !cachedResult.success) {
+        const script = this.getCompiledScript();
+        if (!script) {
             return;
         }
 
-        let result;
-        if (cachedResult) {
-            result = cachedResult.value;
-        } else {
-            try {
-                result = compile(this);
-                if (canCache) {
-                    blocks.cacheCompileResult(topBlock, result);
-                }
-            } catch (error) {
-                log.error('cannot compile script', this.target.getName(), error);
-                if (canCache) {
-                    blocks.cacheCompileError(topBlock, error);
-                }
-                this.target.runtime.emitCompileError(this.target, error);
-                return;
-            }
-        }
-
-        this.procedures = {};
-        for (const procedureCode of Object.keys(result.procedures)) {
-            this.procedures[procedureCode] = result.procedures[procedureCode](this);
-        }
-
-        this.generator = result.startingFunction(this)();
-
-        this.executableHat = result.executableHat;
+        const fn = script.getFunction(this.target);
+        this.generator = script.yields ? fn() : null;
+        this.compiledFunction = script.yields ? null : fn;
+        this.executableHat = script.executableHat;
 
         if (!this.blockContainer.forceNoGlow) {
             this.blockGlowInFrame = this.topBlock;

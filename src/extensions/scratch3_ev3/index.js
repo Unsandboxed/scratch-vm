@@ -747,7 +747,7 @@ class EV3 {
         }
 
         const cmds = []; // compound command
-        let allocation = 0;
+        let allocation;
         let sensorCount = 0;
 
         // Reset the list of devices every 20 counts
@@ -863,8 +863,6 @@ class EV3 {
                 }
             }
             this._updateDevices = false;
-
-        // eslint-disable-next-line no-undefined
         } else if (!this._sensorPorts.includes(undefined) && !this._motorPorts.includes(undefined)) {
 
             // PARSE SENSOR VALUES

@@ -1,16 +1,16 @@
-const test = require('tap').test;
+const {test} = require('node:test');
+const assert = require('node:assert');
 const Control = require('../../src/blocks/scratch3_control');
 const Runtime = require('../../src/engine/runtime');
 const BlockUtility = require('../../src/engine/block-utility');
 
-test('getPrimitives', t => {
+test('getPrimitives', () => {
     const rt = new Runtime();
     const c = new Control(rt);
-    t.type(c.getPrimitives(), 'object');
-    t.end();
+    assert.strictEqual(typeof c.getPrimitives(), 'object');
 });
 
-test('repeat', t => {
+test('repeat', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -27,12 +27,11 @@ test('repeat', t => {
 
     // Execute test
     c.repeat({TIMES: 10}, util);
-    t.strictEqual(util.stackFrame.loopCounter, -1);
-    t.strictEqual(i, repeat);
-    t.end();
+    assert.strictEqual(util.stackFrame.loopCounter, -1);
+    assert.strictEqual(i, repeat);
 });
 
-test('repeat rounds with round()', t => {
+test('repeat rounds with round()', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -49,17 +48,16 @@ test('repeat rounds with round()', t => {
 
         // Execute test
         c.repeat({TIMES: inputForRepeat}, util);
-        t.strictEqual(i, expectedTimes);
+        assert.strictEqual(i, expectedTimes);
     };
 
     // Execute tests
     roundingTest(3.2, 3);
     roundingTest(3.7, 4);
     roundingTest(3.5, 4);
-    t.end();
 });
 
-test('repeatUntil', t => {
+test('repeatUntil', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -76,11 +74,10 @@ test('repeatUntil', t => {
 
     // Execute test
     c.repeatUntil({CONDITION: (i === repeat)}, util);
-    t.strictEqual(i, repeat);
-    t.end();
+    assert.strictEqual(i, repeat);
 });
 
-test('repeatWhile', t => {
+test('repeatWhile', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -98,11 +95,10 @@ test('repeatWhile', t => {
 
     // Execute test
     c.repeatWhile({CONDITION: (i !== repeat)}, util);
-    t.strictEqual(i, repeat);
-    t.end();
+    assert.strictEqual(i, repeat);
 });
 
-test('forEach', t => {
+test('forEach', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -111,11 +107,7 @@ test('forEach', t => {
     let value;
     const util = {
         stackFrame: Object.create(null),
-        target: {
-            lookupOrCreateVariable: function () {
-                return variable;
-            }
-        },
+        lookupOrCreateVariable: () => variable,
         startBranch: function () {
             variableValues.push(variable.value);
             c.forEach({VARIABLE: {}, VALUE: value}, util);
@@ -129,7 +121,7 @@ test('forEach', t => {
     variable.value = 0;
     value = '5';
     c.forEach({VARIABLE: {}, VALUE: value}, util);
-    t.deepEqual(variableValues, [1, 2, 3, 4, 5]);
+    assert.deepEqual(variableValues, [1, 2, 3, 4, 5]);
 
     // for each (variable) in 4
     // ..should yield variable values 1, 2, 3, 4
@@ -138,12 +130,10 @@ test('forEach', t => {
     variable.value = 0;
     value = 4;
     c.forEach({VARIABLE: {}, VALUE: value}, util);
-    t.deepEqual(variableValues, [1, 2, 3, 4]);
-
-    t.end();
+    assert.deepEqual(variableValues, [1, 2, 3, 4]);
 });
 
-test('forever', t => {
+test('forever', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -152,18 +142,17 @@ test('forever', t => {
     const util = {
         startBranch: function (branchNum, isLoop) {
             i++;
-            t.strictEqual(branchNum, 1);
-            t.strictEqual(isLoop, true);
+            assert.strictEqual(branchNum, 1);
+            assert.strictEqual(isLoop, true);
         }
     };
 
     // Execute test
     c.forever(null, util);
-    t.strictEqual(i, 1);
-    t.end();
+    assert.strictEqual(i, 1);
 });
 
-test('if / ifElse', t => {
+test('if / ifElse', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -177,17 +166,16 @@ test('if / ifElse', t => {
 
     // Execute test
     c.if({CONDITION: true}, util);
-    t.strictEqual(i, 1);
+    assert.strictEqual(i, 1);
     c.if({CONDITION: false}, util);
-    t.strictEqual(i, 1);
+    assert.strictEqual(i, 1);
     c.ifElse({CONDITION: true}, util);
-    t.strictEqual(i, 2);
+    assert.strictEqual(i, 2);
     c.ifElse({CONDITION: false}, util);
-    t.strictEqual(i, 4);
-    t.end();
+    assert.strictEqual(i, 4);
 });
 
-test('ifElseExtends with branch kinds mutation', t => {
+test('ifElseExtends with branch kinds mutation', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -203,18 +191,17 @@ test('ifElseExtends with branch kinds mutation', t => {
         CONDITION2: true,
         mutation: {branchkinds: JSON.stringify(['if', 'elseif', 'else'])}
     }, util);
-    t.strictEqual(selected, 2);
+    assert.strictEqual(selected, 2);
 
     c.ifElseExtends({
         CONDITION: false,
         CONDITION2: false,
         mutation: {branchkinds: JSON.stringify(['if', 'elseif', 'else'])}
     }, util);
-    t.strictEqual(selected, 3);
-    t.end();
+    assert.strictEqual(selected, 3);
 });
 
-test('ifElseExtends fallback without mutation', t => {
+test('ifElseExtends fallback without mutation', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -226,18 +213,18 @@ test('ifElseExtends fallback without mutation', t => {
     };
 
     c.ifElseExtends({CONDITION: true, CONDITION2: false}, util);
-    t.strictEqual(selected, 1);
+    assert.strictEqual(selected, 1);
 
     c.ifElseExtends({CONDITION: false, CONDITION2: false}, util);
-    t.strictEqual(selected, 3);
-    t.end();
+    assert.strictEqual(selected, 3);
 });
 
-test('_createClone resolves targetId without util', t => {
+test('_createClone resolves targetId without util', () => {
     const calls = [];
     const cloneTarget = {
         makeClone: () => ({
-            goBehindOther: other => calls.push(['goBehindOther', other])
+            goBehindOther: other => calls.push(['goBehindOther', other]),
+            startAsClone: () => calls.push(['startAsClone'])
         })
     };
     const runtime = {
@@ -256,17 +243,18 @@ test('_createClone resolves targetId without util', t => {
     const c = new Control(runtime);
     c._createClone({targetId: 'target-id'}, {id: 'self-target'});
 
-    t.same(calls[0], ['getTargetById', 'target-id']);
-    t.equal(calls[1][0], 'addTarget');
-    t.same(calls[2], ['goBehindOther', cloneTarget]);
-    t.end();
+    assert.deepStrictEqual(calls[0], ['getTargetById', 'target-id']);
+    assert.strictEqual(calls[1][0], 'addTarget');
+    assert.deepStrictEqual(calls[2], ['goBehindOther', cloneTarget]);
+    assert.deepStrictEqual(calls[3], ['startAsClone']);
 });
 
-test('_createClone resolves sprite name without util', t => {
+test('_createClone resolves sprite name without util', () => {
     const calls = [];
     const cloneTarget = {
         makeClone: () => ({
-            goBehindOther: other => calls.push(['goBehindOther', other])
+            goBehindOther: other => calls.push(['goBehindOther', other]),
+            startAsClone: () => calls.push(['startAsClone'])
         })
     };
     const runtime = {
@@ -290,14 +278,13 @@ test('_createClone resolves sprite name without util', t => {
     const sawAddTarget = calls.some(call => call[0] === 'addTarget');
     const sawGoBehind = calls.some(call => call[0] === 'goBehindOther' && call[1] === cloneTarget);
 
-    t.ok(sawSpriteIdLookup);
-    t.ok(sawSpriteNameLookup);
-    t.ok(sawAddTarget);
-    t.ok(sawGoBehind);
-    t.end();
+    assert.ok(sawSpriteIdLookup);
+    assert.ok(sawSpriteNameLookup);
+    assert.ok(sawAddTarget);
+    assert.ok(sawGoBehind);
 });
 
-test('switchCaseExtends', t => {
+test('switchCaseExtends', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -320,8 +307,8 @@ test('switchCaseExtends', t => {
         CASE_VALUE2: 'b',
         mutation: {branchkinds: JSON.stringify(['case', 'case', 'default'])}
     }, util);
-    t.same(selected[0], {branchNum: 2, isLoop: true});
-    t.strictEqual(threadFrame.isBreakable, true);
+    assert.deepStrictEqual(selected[0], {branchNum: 2, isLoop: true});
+    assert.strictEqual(threadFrame.isBreakable, true);
 
     // Fall-through to default branch on subsequent iteration.
     c.switchCaseExtends({
@@ -330,7 +317,7 @@ test('switchCaseExtends', t => {
         CASE_VALUE2: 'b',
         mutation: {branchkinds: JSON.stringify(['case', 'case', 'default'])}
     }, util);
-    t.same(selected[1], {branchNum: 3, isLoop: true});
+    assert.deepStrictEqual(selected[1], {branchNum: 3, isLoop: true});
 
     // End of switch: no more branches.
     c.switchCaseExtends({
@@ -339,7 +326,7 @@ test('switchCaseExtends', t => {
         CASE_VALUE2: 'b',
         mutation: {branchkinds: JSON.stringify(['case', 'case', 'default'])}
     }, util);
-    t.strictEqual(selected.length, 2);
+    assert.strictEqual(selected.length, 2);
 
     // Reset frame state and confirm unmatched value starts at default.
     const selectedDefault = [];
@@ -358,11 +345,10 @@ test('switchCaseExtends', t => {
         CASE_VALUE2: 'b',
         mutation: {branchkinds: JSON.stringify(['case', 'case', 'default'])}
     }, utilDefault);
-    t.same(selectedDefault[0], {branchNum: 3, isLoop: true});
-    t.end();
+    assert.deepStrictEqual(selectedDefault[0], {branchNum: 3, isLoop: true});
 });
 
-test('stop', t => {
+test('stop', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
@@ -389,36 +375,35 @@ test('stop', t => {
     c.stop({STOP_OPTION: 'other scripts in sprite'}, util);
     c.stop({STOP_OPTION: 'other scripts in stage'}, util);
     c.stop({STOP_OPTION: 'this script'}, util);
-    t.strictEqual(state.stopAll, 1);
-    t.strictEqual(state.stopOtherTargetThreads, 2);
-    t.strictEqual(state.stopThisScript, 1);
-    t.end();
+    assert.strictEqual(state.stopAll, 1);
+    assert.strictEqual(state.stopOtherTargetThreads, 2);
+    assert.strictEqual(state.stopThisScript, 1);
 });
 
-test('counter, incrCounter, clearCounter', t => {
+test('counter, incrCounter, clearCounter', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
     // Default value
-    t.strictEqual(c.getCounter(), 0);
+    assert.strictEqual(c.getCounter(), 0);
 
     c.incrCounter();
     c.incrCounter();
-    t.strictEqual(c.getCounter(), 2);
+    assert.strictEqual(c.getCounter(), 2);
 
     c.clearCounter();
-    t.strictEqual(c.getCounter(), 0);
-
-    t.end();
+    assert.strictEqual(c.getCounter(), 0);
 });
 
-test('allAtOnce', t => {
+test('allAtOnce', () => {
     const rt = new Runtime();
     const c = new Control(rt);
 
     // Test harness (mocks `util`)
     let ran = false;
+    const frame = {warpMode: false};
     const util = {
+        thread: {peekStackFrame: () => frame},
         startBranch: function () {
             ran = true;
         }
@@ -426,11 +411,11 @@ test('allAtOnce', t => {
 
     // Execute test
     c.allAtOnce({}, util);
-    t.true(ran);
-    t.end();
+    assert.ok(ran);
+    assert.strictEqual(frame.warpMode, true);
 });
 
-test('wait', t => {
+test('wait', () => {
     const rt = new Runtime();
     const c = new Control(rt);
     const args = {DURATION: .01};
@@ -449,7 +434,7 @@ test('wait', t => {
     };
 
     c.wait(args, mockUtil);
-    t.equal(yields, 1, 'First wait block yielded');
+    assert.strictEqual(yields, 1, 'First wait block yielded');
 
     // Spin the cpu until enough time passes
     let timeElapsed = 0;
@@ -462,11 +447,10 @@ test('wait', t => {
     }
 
     c.wait(args, mockUtil);
-    t.equal(yields, 1, 'Second call after timeElapsed does not yield');
-    t.equal(waitTime, mockUtil.stackFrame.duration);
-    t.ok(timeElapsed >= (waitTime - thresholdSmall),
+    assert.strictEqual(yields, 1, 'Second call after timeElapsed does not yield');
+    assert.strictEqual(waitTime, mockUtil.stackFrame.duration);
+    assert.ok(timeElapsed >= (waitTime - thresholdSmall),
         `Wait block ended too early: ${timeElapsed} < ${waitTime} - ${thresholdSmall}`);
-    t.ok(timeElapsed <= (waitTime + thresholdLarge),
+    assert.ok(timeElapsed <= (waitTime + thresholdLarge),
         `Wait block ended too late: ${timeElapsed} > ${waitTime} + ${thresholdLarge}`);
-    t.end();
 });

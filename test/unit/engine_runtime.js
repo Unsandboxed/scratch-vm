@@ -1,4 +1,5 @@
-const tap = require('tap');
+const {test} = require('node:test');
+const assert = require('node:assert');
 const path = require('path');
 const readFileToBuffer = require('../fixtures/readProjectFile').readFileToBuffer;
 const VirtualMachine = require('../../src/virtual-machine');
@@ -18,26 +19,22 @@ const {
     PositionValue
 } = require('../../src/engine/custom-types');
 
-const test = tap.test;
-
-test('spec', t => {
+test('spec', () => {
     const r = new Runtime();
 
-    t.type(Runtime, 'function');
-    t.type(r, 'object');
+    assert.strictEqual(typeof Runtime, 'function');
+    assert.strictEqual(typeof r, 'object');
 
     // Test types of cloud data managing functions
-    t.type(r.hasCloudData, 'function');
-    t.type(r.canAddCloudVariable, 'function');
-    t.type(r.addCloudVariable, 'function');
-    t.type(r.removeCloudVariable, 'function');
+    assert.strictEqual(typeof r.hasCloudData, 'function');
+    assert.strictEqual(typeof r.canAddCloudVariable, 'function');
+    assert.strictEqual(typeof r.addCloudVariable, 'function');
+    assert.strictEqual(typeof r.removeCloudVariable, 'function');
 
-    t.ok(r instanceof Runtime);
-
-    t.end();
+    assert.ok(r instanceof Runtime);
 });
 
-test('monitorStateEquals', t => {
+test('monitorStateEquals', () => {
     const r = new Runtime();
     const id = 'xklj4#!';
     const prevMonitorState = new MonitorRecord({
@@ -52,12 +49,11 @@ test('monitorStateEquals', t => {
     r.requestAddMonitor(prevMonitorState);
     r.requestUpdateMonitor(newMonitorDelta);
 
-    t.equals(true, prevMonitorState === r._monitorState.get(id));
-    t.equals(String(25), r._monitorState.get(id).get('value'));
-    t.end();
+    assert.strictEqual(true, prevMonitorState === r._monitorState.get(id));
+    assert.strictEqual(String(25), r._monitorState.get(id).get('value'));
 });
 
-test('monitorStateDoesNotEqual', t => {
+test('monitorStateDoesNotEqual', () => {
     const r = new Runtime();
     const id = 'xklj4#!';
     const params = {seven: 7};
@@ -67,52 +63,48 @@ test('monitorStateDoesNotEqual', t => {
         value: '25'
     });
 
-    // Value change
+    // Value change updates value without dirtying MonitorState
+    r.requestAddMonitor(prevMonitorState);
+    r._monitorState.dirty = false;
     let newMonitorDelta = {
         id,
         value: String(24)
     };
-    r.requestAddMonitor(prevMonitorState);
     r.requestUpdateMonitor(newMonitorDelta);
 
-    t.equals(true, r._monitorState.dirty);
-    t.equals(String(24), r._monitorState.get(id).get('value'));
+    assert.strictEqual(false, r._monitorState.dirty);
+    assert.strictEqual(String(24), r._monitorState.get(id).get('value'));
 
     // Prop change
-    r._monitorState.dirty = false;
     newMonitorDelta = {
         id: 'xklj4#!',
         params: params
     };
     r.requestUpdateMonitor(newMonitorDelta);
 
-    t.equals(true, r._monitorState.dirty);
-    t.equals(String(24), r._monitorState.get(id).value);
-    t.equals(params, r._monitorState.get(id).params);
-
-    t.end();
+    assert.strictEqual(true, r._monitorState.dirty);
+    assert.strictEqual(String(24), r._monitorState.get(id).value);
+    assert.strictEqual(params, r._monitorState.get(id).params);
 });
 
-test('built-in custom types include sprite by default', t => {
+test('built-in custom types include sprite by default', () => {
     const r = new Runtime();
-    t.same(r.getCustomTypeIds(), ['sprite', 'costume', 'sound', 'script', 'variable', 'list', 'vector', 'position']);
-    t.end();
+    assert.deepStrictEqual(r.getCustomTypeIds(), ['sprite', 'costume', 'sound', 'script', 'variable', 'list', 'vector', 'position']);
 });
 
-test('built-in custom type IDs are reserved', t => {
+test('built-in custom type IDs are reserved', () => {
     const r = new Runtime();
 
-    t.equal(r.registerCustomType('sprite', {
+    assert.strictEqual(r.registerCustomType('sprite', {
         test: () => true,
         serialize: value => value,
         deserialize: value => value
     }), false);
 
-    t.equal(r.unregisterCustomType('sprite'), false);
-    t.end();
+    assert.strictEqual(r.unregisterCustomType('sprite'), false);
 });
 
-test('deserialize built-in custom type wrapper returns sprite value', t => {
+test('deserialize built-in custom type wrapper returns sprite value', () => {
     const r = new Runtime();
     const payload = {
         spriteId: 'target-id',
@@ -124,27 +116,25 @@ test('deserialize built-in custom type wrapper returns sprite value', t => {
         value: payload
     });
 
-    t.equal(deserialized.visualReportType, 'sprite');
-    t.equal(deserialized.spriteId, 'target-id');
-    t.same(deserialized.value, {
+    assert.strictEqual(deserialized.visualReportType, 'sprite');
+    assert.strictEqual(deserialized.spriteId, 'target-id');
+    assert.deepStrictEqual(deserialized.value, {
         spriteId: 'target-id',
         name: 'Sprite1',
         isClone: false,
         deleted: false,
         image: ''
     });
-    t.end();
 });
 
-test('sprite built-in custom type is declared', t => {
-    t.type(BUILT_IN_CUSTOM_TYPES.sprite, 'object');
-    t.equal(BUILT_IN_CUSTOM_TYPES.sprite.id, 'sprite');
-    t.type(BUILT_IN_CUSTOM_TYPES.sprite.serialize, 'function');
-    t.type(BUILT_IN_CUSTOM_TYPES.sprite.deserialize, 'function');
-    t.end();
+test('sprite built-in custom type is declared', () => {
+    assert.strictEqual(typeof BUILT_IN_CUSTOM_TYPES.sprite, 'object');
+    assert.strictEqual(BUILT_IN_CUSTOM_TYPES.sprite.id, 'sprite');
+    assert.strictEqual(typeof BUILT_IN_CUSTOM_TYPES.sprite.serialize, 'function');
+    assert.strictEqual(typeof BUILT_IN_CUSTOM_TYPES.sprite.deserialize, 'function');
 });
 
-test('sprite-shaped values round-trip through built-in sprite type', t => {
+test('sprite-shaped values round-trip through built-in sprite type', () => {
     const r = new Runtime();
     const runtimeValue = new TargetValue({
         spriteId: 'target-id',
@@ -156,8 +146,8 @@ test('sprite-shaped values round-trip through built-in sprite type', t => {
     }, r);
 
     const serialized = r.serializeCustomTypeValue(runtimeValue);
-    t.equal(serialized.type, 'sprite');
-    t.same(serialized.value, {
+    assert.strictEqual(serialized.type, 'sprite');
+    assert.deepStrictEqual(serialized.value, {
         spriteId: 'target-id',
         snapshot: {
             name: 'Sprite1',
@@ -167,20 +157,19 @@ test('sprite-shaped values round-trip through built-in sprite type', t => {
     });
 
     const deserialized = r.deserializeCustomTypeValue(serialized);
-    t.equal(deserialized.visualReportType, 'sprite');
-    t.equal(deserialized.spriteId, 'target-id');
-    t.equal(deserialized.toString(), 'Sprite1');
-    t.same(deserialized.value, {
+    assert.strictEqual(deserialized.visualReportType, 'sprite');
+    assert.strictEqual(deserialized.spriteId, 'target-id');
+    assert.strictEqual(deserialized.toString(), 'Sprite1');
+    assert.deepStrictEqual(deserialized.value, {
         spriteId: 'target-id',
         name: 'Sprite1',
         isClone: false,
         deleted: false,
         image: ''
     });
-    t.end();
 });
 
-test('new built-in custom value types serialize and deserialize', t => {
+test('new built-in custom value types serialize and deserialize', () => {
     const r = new Runtime();
     const values = [
         new CostumeValue({costumeName: 'Costume 1'}, r),
@@ -193,19 +182,18 @@ test('new built-in custom value types serialize and deserialize', t => {
     ];
 
     const serializedTypes = values.map(value => r.serializeCustomTypeValue(value).type);
-    t.same(serializedTypes, ['costume', 'sound', 'script', 'variable', 'list', 'vector', 'position']);
+    assert.deepStrictEqual(serializedTypes, ['costume', 'sound', 'script', 'variable', 'list', 'vector', 'position']);
 
-    t.type(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[0])), CostumeValue);
-    t.type(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[1])), SoundValue);
-    t.type(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[2])), ScriptValue);
-    t.type(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[3])), VariableValue);
-    t.type(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[4])), ListValue);
-    t.type(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[5])), VectorValue);
-    t.type(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[6])), PositionValue);
-    t.end();
+    assert.ok(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[0])) instanceof CostumeValue);
+    assert.ok(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[1])) instanceof SoundValue);
+    assert.ok(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[2])) instanceof ScriptValue);
+    assert.ok(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[3])) instanceof VariableValue);
+    assert.ok(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[4])) instanceof ListValue);
+    assert.ok(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[5])) instanceof VectorValue);
+    assert.ok(r.deserializeCustomTypeValue(r.serializeCustomTypeValue(values[6])) instanceof PositionValue);
 });
 
-test('variable and list values resolve dynamically by id', t => {
+test('variable and list values resolve dynamically by id', () => {
     const r = new Runtime();
     const target = {
         variables: {}
@@ -221,18 +209,17 @@ test('variable and list values resolve dynamically by id', t => {
     const variableValue = new VariableValue({variableId: 'var-id'}, r);
     const listValue = new ListValue({listId: 'list-id'}, r);
 
-    t.equal(variableValue.toString(), '10');
-    t.equal(listValue.toString(), 'a, b');
+    assert.strictEqual(variableValue.toString(), '10');
+    assert.strictEqual(listValue.toString(), 'a, b');
 
     variable.value = 25;
     list.value = ['x', 'y', 'z'];
 
-    t.equal(variableValue.toString(), '25');
-    t.equal(listValue.toString(), 'x, y, z');
-    t.end();
+    assert.strictEqual(variableValue.toString(), '25');
+    assert.strictEqual(listValue.toString(), 'x, y, z');
 });
 
-test('RenderedTarget.toValue() converts to sprite custom type', t => {
+test('RenderedTarget.toValue() converts to sprite custom type', () => {
     const r = new Runtime();
     const sprite = {
         name: 'Sprite1',
@@ -246,15 +233,14 @@ test('RenderedTarget.toValue() converts to sprite custom type', t => {
     r.targets = [target];
 
     const spriteValue = target.toValue();
-    t.equal(spriteValue.visualReportType, 'sprite');
-    t.equal(spriteValue.spriteId, 'target-id');
-    t.equal(spriteValue.snapshot.name, 'Sprite1');
-    t.equal(spriteValue.snapshot.isClone, true);
-    t.equal(spriteValue.toString(), 'Sprite1 (clone)', 'Clone shows (clone) indicator');
-    t.end();
+    assert.strictEqual(spriteValue.visualReportType, 'sprite');
+    assert.strictEqual(spriteValue.spriteId, 'target-id');
+    assert.strictEqual(spriteValue.snapshot.name, 'Sprite1');
+    assert.strictEqual(spriteValue.snapshot.isClone, true);
+    assert.strictEqual(spriteValue.toString(), 'Sprite1 (clone)', 'Clone shows (clone) indicator');
 });
 
-test('normalizeBuiltInCustomTypeValue calls toValue() if present', t => {
+test('normalizeBuiltInCustomTypeValue calls toValue() if present', () => {
     const r = new Runtime();
     const sprite = {
         name: 'Sprite1',
@@ -266,13 +252,12 @@ test('normalizeBuiltInCustomTypeValue calls toValue() if present', t => {
     r.targets = [target];
 
     const normalized = r.normalizeBuiltInCustomTypeValue(target);
-    t.equal(normalized.visualReportType, 'sprite');
-    t.equal(normalized.spriteId, 'target-id');
-    t.equal(normalized.toString(), 'Sprite1', 'Non-clone shows name only');
-    t.end();
+    assert.strictEqual(normalized.visualReportType, 'sprite');
+    assert.strictEqual(normalized.spriteId, 'target-id');
+    assert.strictEqual(normalized.toString(), 'Sprite1', 'Non-clone shows name only');
 });
 
-test('getLabelForOpcode', t => {
+test('getLabelForOpcode', () => {
     const r = new Runtime();
 
     const fakeExtension = {
@@ -301,19 +286,17 @@ test('getLabelForOpcode', t => {
     r._blockInfo.push(fakeExtension);
 
     const result1 = r.getLabelForOpcode('fakeExtension_foo');
-    t.type(result1.category, 'string');
-    t.type(result1.label, 'string');
-    t.equals(result1.label, 'Fake Extension: Foo');
+    assert.strictEqual(typeof result1.category, 'string');
+    assert.strictEqual(typeof result1.label, 'string');
+    assert.strictEqual(result1.label, 'Fake Extension: Foo');
 
     const result2 = r.getLabelForOpcode('fakeExtension_foo_2');
-    t.type(result2.category, 'string');
-    t.type(result2.label, 'string');
-    t.equals(result2.label, 'Fake Extension: Foo 2');
-
-    t.end();
+    assert.strictEqual(typeof result2.category, 'string');
+    assert.strictEqual(typeof result2.label, 'string');
+    assert.strictEqual(result2.label, 'Fake Extension: Foo 2');
 });
 
-test('Project loaded emits runtime event', t => {
+test('Project loaded emits runtime event', async () => {
     const vm = new VirtualMachine();
     const projectUri = path.resolve(__dirname, '../fixtures/default.sb2');
     const project = readFileToBuffer(projectUri);
@@ -323,71 +306,66 @@ test('Project loaded emits runtime event', t => {
         projectLoaded = true;
     });
 
-    vm.loadProject(project).then(() => {
-        t.equal(projectLoaded, true, 'Project load event emitted');
-        t.end();
-    });
+    await vm.loadProject(project);
+    assert.strictEqual(projectLoaded, true, 'Project load event emitted');
 });
 
-test('Cloud variable limit allows only 10 cloud variables', t => {
+test('Cloud variable limit allows only 10 cloud variables', () => {
     // This is a test of just the cloud variable limit mechanism
     // The functions being tested below need to be used when
     // creating and deleting cloud variables in the runtime.
 
     const rt = new Runtime();
 
-    t.equal(rt.hasCloudData(), false);
+    assert.strictEqual(rt.hasCloudData(), false);
 
     for (let i = 0; i < 10; i++) {
-        t.equal(rt.canAddCloudVariable(), true);
+        assert.strictEqual(rt.canAddCloudVariable(), true);
         rt.addCloudVariable();
         // Adding a cloud variable should change the
         // result of the hasCloudData check
-        t.equal(rt.hasCloudData(), true);
+        assert.strictEqual(rt.hasCloudData(), true);
     }
 
 
     // We should be at the cloud variable limit now
-    t.equal(rt.canAddCloudVariable(), false);
+    assert.strictEqual(rt.canAddCloudVariable(), false);
 
     // Removing a cloud variable should allow the addition of exactly one more
     // when we are at the cloud variable limit
     rt.removeCloudVariable();
 
-    t.equal(rt.canAddCloudVariable(), true);
+    assert.strictEqual(rt.canAddCloudVariable(), true);
     rt.addCloudVariable();
-    t.equal(rt.canAddCloudVariable(), false);
+    assert.strictEqual(rt.canAddCloudVariable(), false);
 
     // Disposing of the runtime should reset the cloud variable limitations
     rt.dispose();
-    t.equal(rt.hasCloudData(), false);
+    assert.strictEqual(rt.hasCloudData(), false);
 
     for (let i = 0; i < 10; i++) {
-        t.equal(rt.canAddCloudVariable(), true);
+        assert.strictEqual(rt.canAddCloudVariable(), true);
         rt.addCloudVariable();
-        t.equal(rt.hasCloudData(), true);
+        assert.strictEqual(rt.hasCloudData(), true);
     }
 
     // We should be at the cloud variable limit now
-    t.equal(rt.canAddCloudVariable(), false);
-
-    t.end();
+    assert.strictEqual(rt.canAddCloudVariable(), false);
 
 });
 
-test('Starting the runtime emits an event', t => {
+test('Starting the runtime emits an event', () => {
     let started = false;
     const rt = new Runtime();
     rt.addListener('RUNTIME_STARTED', () => {
         started = true;
     });
     rt.start();
-    t.equal(started, true);
+    assert.strictEqual(started, true);
     rt.quit();
-    t.end();
 });
 
-test('Runtime cannot be started while already running', t => {
+test('Runtime cannot be started while already running', () => {
     const rt = new Runtime();
     rt.start(); // Start the first time
 
@@ -399,12 +377,11 @@ test('Runtime cannot be started while already running', t => {
 
     // Starting again should not emit another event
     rt.start();
-    t.equal(started, false);
+    assert.strictEqual(started, false);
     rt.quit();
-    t.end();
 });
 
-test('setCompatibilityMode restarts if it was already running', t => {
+test('setCompatibilityMode restarts if it was already running', () => {
     const rt = new Runtime();
     rt.start(); // Start the first time
 
@@ -417,12 +394,11 @@ test('setCompatibilityMode restarts if it was already running', t => {
     rt.setCompatibilityMode(true);
     // TW: We make an intentional API change here. Changing compatibility mode won't emit a RUNTIME_STARTED
     // if the runtime is already running.
-    t.equal(started, false);
+    assert.strictEqual(started, false);
     rt.quit();
-    t.end();
 });
 
-test('setCompatibilityMode does not restart if it was not running', t => {
+test('setCompatibilityMode does not restart if it was not running', () => {
     const rt = new Runtime();
 
     let started = false;
@@ -431,22 +407,20 @@ test('setCompatibilityMode does not restart if it was not running', t => {
     });
 
     rt.setCompatibilityMode(true);
-    t.equal(started, false);
-    t.end();
+    assert.strictEqual(started, false);
 });
 
-test('Disposing the runtime emits an event', t => {
+test('Disposing the runtime emits an event', () => {
     let disposed = false;
     const rt = new Runtime();
     rt.addListener('RUNTIME_DISPOSED', () => {
         disposed = true;
     });
     rt.dispose();
-    t.equal(disposed, true);
-    t.end();
+    assert.strictEqual(disposed, true);
 });
 
-test('Clock is reset on runtime dispose', t => {
+test('Clock is reset on runtime dispose', () => {
     const rt = new Runtime();
     const c = rt.ioDevices.clock;
     let simulatedTime = 0;
@@ -458,11 +432,10 @@ test('Clock is reset on runtime dispose', t => {
         }
     };
 
-    t.ok(c.projectTimer() === 0);
+    assert.ok(c.projectTimer() === 0);
     simulatedTime += 1000;
-    t.ok(c.projectTimer() === 1);
+    assert.ok(c.projectTimer() === 1);
     rt.dispose();
     // When the runtime is disposed, the clock should be reset
-    t.ok(c.projectTimer() === 0);
-    t.end();
+    assert.ok(c.projectTimer() === 0);
 });

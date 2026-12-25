@@ -204,8 +204,8 @@ class Scratch3SensingBlocks {
     distanceTo (args, util) {
         if (util.target.isStage) return 10000;
 
-        let targetX = 0;
-        let targetY = 0;
+        let targetX;
+        let targetY;
         if (args.DISTANCETOMENU instanceof VectorValue || args.DISTANCETOMENU instanceof PositionValue) {
             targetX = Cast.toNumber(args.DISTANCETOMENU.x);
             targetY = Cast.toNumber(args.DISTANCETOMENU.y);

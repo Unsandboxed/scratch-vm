@@ -1,9 +1,8 @@
 // @ts-check
 
 const {StackOpcode, InputOpcode, InputType} = require('./enums.js');
-const log = require('../util/log');
 
-// These imports are used by jsdoc comments but eslint doesn't know that
+// Some of these imports are only used by jsdoc comments but eslint doesn't know that
 /* eslint-disable no-unused-vars */
 const {
     IntermediateStack,
@@ -18,13 +17,21 @@ class TypeState {
     constructor () {
         /** @type {Object.<string, InputType | 0>}*/
         this.variables = Object.create(null);
+
+        /**
+         * True if variables missing from `variables` must be assumed to have been changed
+         * arbitrarily.
+         * @type {boolean}
+         */
+        this.cleared = false;
     }
 
     /**
      * @returns {boolean}
      */
     clear () {
-        let modified = false;
+        let modified = !this.cleared;
+        this.cleared = true;
         for (const varId in this.variables) {
             if (this.variables[varId] !== InputType.ANY) {
                 modified = true;
@@ -44,6 +51,7 @@ class TypeState {
         for (const varId in this.variables) {
             clone.variables[varId] = this.variables[varId];
         }
+        clone.cleared = this.cleared;
         return clone;
     }
 
@@ -54,7 +62,9 @@ class TypeState {
      * @private
      */
     mutate (other, stateMutator) {
-        let modified = false;
+        const cleared = this.cleared || other.cleared;
+        let modified = cleared !== this.cleared;
+        this.cleared = cleared;
         for (const varId in other.variables) {
             const newValue = stateMutator(varId);
             if (newValue !== this.variables[varId]) {
@@ -95,6 +105,7 @@ class TypeState {
         return this.mutate(other, varId => {
             const otherType = other.variables[varId];
             if (otherType) return otherType;
+            if (other.cleared) return InputType.ANY;
             return this.variables[varId] ?? InputType.ANY;
         });
     }
@@ -160,26 +171,32 @@ class IROptimizer {
 
         case InputOpcode.CAST_BOOLEAN: {
             const innerType = inputs.target.type;
-            if (innerType & InputType.BOOLEAN) return innerType;
+            if ((innerType & InputType.BOOLEAN) === innerType) return innerType;
             return InputType.BOOLEAN;
         }
 
         case InputOpcode.CAST_NUMBER: {
             const innerType = inputs.target.type;
-            if (innerType & InputType.NUMBER) return innerType;
+            if ((innerType & InputType.NUMBER) === innerType) return innerType;
             return InputType.NUMBER;
         }
 
         case InputOpcode.CAST_NUMBER_INDEX: {
             const innerType = inputs.target.type;
-            if (innerType & InputType.NUMBER_INDEX) return innerType;
+            if ((innerType & InputType.NUMBER_INDEX) === innerType) return innerType;
             return InputType.NUMBER_INDEX;
         }
 
         case InputOpcode.CAST_NUMBER_OR_NAN: {
             const innerType = inputs.target.type;
-            if (innerType & InputType.NUMBER_OR_NAN) return innerType;
+            if ((innerType & InputType.NUMBER_OR_NAN) === innerType) return innerType;
             return InputType.NUMBER_OR_NAN;
+        }
+
+        case InputOpcode.CAST_STRING: {
+            const innerType = inputs.target.type;
+            if ((innerType & InputType.STRING) === innerType) return innerType;
+            return InputType.STRING;
         }
 
         case 'operator.add': {
@@ -504,10 +521,18 @@ class IROptimizer {
 
         switch (inputBlock.opcode) {
         case InputOpcode.ADDON_CALL:
+            modified = this.analyzeInputs(inputs.arguments, state) || modified;
             modified = state.clear() || modified;
             break;
-        case 'procedures.call': {
+        case InputOpcode.COMPATIBILITY_LAYER:
             modified = this.analyzeInputs(inputs.inputs, state) || modified;
+            modified = state.clear() || modified;
+            break;
+        case InputOpcode.OLD_COMPILER_COMPATIBILITY_LAYER:
+            modified = state.clear() || modified;
+            break;
+        case InputOpcode.PROCEDURE_CALL: {
+            modified = this.analyzeInputs(inputs.arguments, state) || modified;
             const script = this.ir.procedures[inputs.variant];
 
             if (!script || !script.cachedAnalysisEndState) {
@@ -573,7 +598,6 @@ class IROptimizer {
             break;
         case 'control.while':
         case 'control.for_each':
-            modified = this.analyzeInputs(inputs, state) || modified;
             modified = this.analyzeLoopedStack(inputs.do, state, stackBlock, true) || modified;
             break;
         case 'control.repeat':
@@ -588,7 +612,8 @@ class IROptimizer {
             modified = state.or(trueState) || modified;
             break;
         }
-        case 'control.stop_script': {
+        case 'control.stop_script':
+        case 'procedures.return': {
             modified = this.analyzeInputs(inputs, state) || modified;
             this.addPossibleExitState(state);
             break;
@@ -598,9 +623,13 @@ class IROptimizer {
             modified = this.analyzeInputs(inputs, state) || modified;
             break;
         }
+        case StackOpcode.ADDON_CALL:
+            modified = this.analyzeInputs(inputs, state) || modified;
+            modified = this.analyzeInputs(inputs.arguments, state) || modified;
+            break;
         case 'procedures.call': {
             modified = this.analyzeInputs(inputs, state) || modified;
-            modified = this.analyzeInputs(inputs.inputs, state) || modified;
+            modified = this.analyzeInputs(inputs.arguments, state) || modified;
             const script = this.ir.procedures[inputs.variant];
 
             if (!script || !script.cachedAnalysisEndState) {
@@ -614,9 +643,9 @@ class IROptimizer {
         }
         case StackOpcode.COMPATIBILITY_LAYER: {
             modified = this.analyzeInputs(inputs, state) || modified;
-            this.analyzeInputs(inputs.inputs, state);
+            modified = this.analyzeInputs(inputs.inputs, state) || modified;
             for (const substackName in inputs.substacks) {
-                const newState = state.clone();
+                const newState = new TypeState();
                 modified = this.analyzeStack(inputs.substacks[substackName], newState) || modified;
                 modified = state.or(newState) || modified;
             }
@@ -671,32 +700,29 @@ class IROptimizer {
             if (willReevaluateInputs) {
                 modified = this.analyzeInputs(block.inputs, state) || modified;
             }
+            if (block.opcode === 'control.for_each') {
+                state.setVariableType(block.inputs.variable, InputType.NUMBER_POS_INT);
+            }
             block.entryState = state.clone();
             block.exitState = state.clone();
             return this.analyzeStack(stack, state) || modified;
         }
 
-        let iterations = 0;
+        const conditionState = state.clone();
         let keepLooping;
         do {
-            // If we are stuck in an apparent infinite loop, give up and assume the worst.
-            if (iterations > 10000) {
-                log.error('analyzeLoopedStack stuck in likely infinite loop; quitting', block, state);
-                modified = state.clear();
-                block.entryState = state.clone();
-                block.exitState = state.clone();
-                modified = this.analyzeInputs(block.inputs, state) || modified;
-                return this.analyzeStack(stack, state) || modified;
-            }
-            iterations++;
-
-            const newState = state.clone();
-            modified = this.analyzeStack(stack, newState) || modified;
-            modified = (keepLooping = state.or(newState)) || modified;
-
+            state.overwrite(conditionState);
             if (willReevaluateInputs) {
                 modified = this.analyzeInputs(block.inputs, state) || modified;
             }
+
+            const bodyState = state.clone();
+            if (block.opcode === 'control.for_each') {
+                bodyState.setVariableType(block.inputs.variable, InputType.NUMBER_POS_INT);
+            }
+            modified = this.analyzeStack(stack, bodyState) || modified;
+            keepLooping = conditionState.or(bodyState);
+            modified = keepLooping || modified;
         } while (keepLooping);
         block.entryState = state.clone();
         return modified;
@@ -709,14 +735,18 @@ class IROptimizer {
      * @private
      */
     optimizeInput (input, state) {
-        for (const inputKey in input.inputs) {
-            const inputInput = input.inputs[inputKey];
-            if (inputInput instanceof IntermediateInput) {
-                input.inputs[inputKey] = this.optimizeInput(inputInput, state);
-            }
-        }
+        this.optimizeInputs(input.inputs, state);
 
         switch (input.opcode) {
+        case InputOpcode.ADDON_CALL:
+        case InputOpcode.PROCEDURE_CALL:
+            this.optimizeInputs(input.inputs.arguments, state);
+            return input;
+
+        case InputOpcode.COMPATIBILITY_LAYER:
+            this.optimizeInputs(input.inputs.inputs, state);
+            return input;
+
         case InputOpcode.CAST_BOOLEAN: {
             const targetType = input.inputs.target.type;
             if ((targetType & InputType.BOOLEAN) === targetType) {
@@ -762,6 +792,23 @@ class IROptimizer {
     }
 
     /**
+     * Optimize every input in an object or array of inputs, replacing them in place.
+     * @param {Object<any, any>|Array<any>} inputs
+     * @param {TypeState} state
+     * @private
+     */
+    optimizeInputs (inputs, state) {
+        for (const inputKey in inputs) {
+            const input = inputs[inputKey];
+            if (input instanceof IntermediateInput) {
+                inputs[inputKey] = this.optimizeInput(input, state);
+            } else if (input instanceof IntermediateStack) {
+                this.optimizeStack(input, state);
+            }
+        }
+    }
+
+    /**
      * @param {IntermediateStack?} stack
      * @param {TypeState} state The state of the project before this stack is run.
      * @private
@@ -770,14 +817,22 @@ class IROptimizer {
         if (!stack) return;
         for (const stackBlock of stack.blocks) {
             if (stackBlock.entryState) state = stackBlock.entryState;
-            for (const inputKey in stackBlock.inputs) {
-                const input = stackBlock.inputs[inputKey];
-                if (input instanceof IntermediateInput) {
-                    stackBlock.inputs[inputKey] = this.optimizeInput(input, state);
-                } else if (input instanceof IntermediateStack) {
-                    this.optimizeStack(input, state);
-                }
+
+            const inputs = stackBlock.inputs;
+            this.optimizeInputs(inputs, state);
+
+            switch (stackBlock.opcode) {
+            case StackOpcode.ADDON_CALL:
+            case 'procedures.call':
+                this.optimizeInputs(inputs.arguments, state);
+                break;
+
+            case StackOpcode.COMPATIBILITY_LAYER:
+                this.optimizeInputs(inputs.inputs, state);
+                this.optimizeInputs(inputs.substacks, new TypeState());
+                break;
             }
+
             if (stackBlock.exitState) {
                 state = stackBlock.exitState;
             }
@@ -791,10 +846,10 @@ class IROptimizer {
      */
     optimizeScript (script, alreadyOptimized) {
         if (script.isProcedure) {
-            if (alreadyOptimized.has(script.procedureCode)) {
+            if (alreadyOptimized.has(script.procedureVariant)) {
                 return;
             }
-            alreadyOptimized.add(script.procedureCode);
+            alreadyOptimized.add(script.procedureVariant);
         }
 
         for (const procVariant of script.dependedProcedures) {
@@ -809,6 +864,9 @@ class IROptimizer {
         script.cachedAnalysisEndState = this.exitState;
 
         this.optimizeStack(script.stack, new TypeState());
+
+        // Registered generators access Variable.value directly. Don't cache warp-loop
+        // scalars in JS locals: a handler could observe or overwrite a stale value.
     }
 
     optimize () {

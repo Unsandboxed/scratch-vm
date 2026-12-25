@@ -358,7 +358,7 @@ class Scratch3Speech2TextBlocks {
         if (!pattern || !text) {
             return -1;
         }
-        let match = -1;
+        let match;
         try {
             // Look for the text in the pattern starting at position 0.
             match = this._dmp.match_main(text, pattern, 0);
@@ -414,7 +414,7 @@ class Scratch3Speech2TextBlocks {
      * @private
      */
     _onTranscriptionFromServer (e) {
-        let result = null;
+        let result;
         try {
             result = JSON.parse(e.data);
         } catch (ex) {
@@ -625,7 +625,6 @@ class Scratch3Speech2TextBlocks {
                     text: formatMessage({
                         id: 'speech.listenAndWait',
                         default: 'listen and wait',
-                        // eslint-disable-next-line max-len
                         description: 'Start listening to the microphone and wait for a result from the speech recognition system.'
                     }),
                     blockType: BlockType.COMMAND
@@ -635,7 +634,6 @@ class Scratch3Speech2TextBlocks {
                     text: formatMessage({
                         id: 'speech.whenIHear',
                         default: 'when I hear [PHRASE]',
-                        // eslint-disable-next-line max-len
                         description: 'Event that triggers when the text entered on the block is recognized by the speech recognition system.'
                     }),
                     blockType: BlockType.HAT,
