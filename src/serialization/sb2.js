@@ -1322,6 +1322,34 @@ E.parseBlock = function (sb2block, addBroadcastMsg, getVariableId, extensions, p
         // Create a new block and input metadata.
         const inputUid = uid();
         const inputName = 'custom_block';
+        const argumentInputs = {};
+        const argumentReporters = E.parseProcedureArgMap(procData[0])
+            .slice(1)
+            .map((arg, i) => {
+                const reporterId = uid();
+                argumentInputs[arg.inputName] = {
+                    name: arg.inputName,
+                    block: reporterId,
+                    shadow: reporterId
+                };
+                return {
+                    id: reporterId,
+                    opcode: arg.inputOp === 'boolean' ?
+                        'argument_reporter_boolean' :
+                        'argument_reporter_string_number',
+                    inputs: {},
+                    fields: {
+                        VALUE: {
+                            name: 'VALUE',
+                            value: procData[1][i]
+                        }
+                    },
+                    next: null,
+                    parent: inputUid,
+                    shadow: true,
+                    children: []
+                };
+            });
         activeBlock.inputs[inputName] = {
             name: inputName,
             block: inputUid,
@@ -1330,11 +1358,11 @@ E.parseBlock = function (sb2block, addBroadcastMsg, getVariableId, extensions, p
         activeBlock.children = [{
             id: inputUid,
             opcode: 'procedures_prototype',
-            inputs: {},
+            inputs: argumentInputs,
             fields: {},
             next: null,
             shadow: true,
-            children: [],
+            children: argumentReporters,
             mutation: {
                 tagName: 'mutation',
                 proccode: procData[0], // e.g., "abc %n %b %s"
