@@ -1,10 +1,20 @@
 const CopyWebpackPlugin = require('copy-webpack-plugin');
+const browserLibs = require('node-libs-browser');
 const path = require('path');
+const webpack = require('webpack');
 
 module.exports = {
     mode: process.env.NODE_ENV === 'production' ? 'production' : 'development',
     devtool: 'cheap-module-source-map',
     target: 'web',
+    resolve: {
+        fallback: {
+            zlib: browserLibs.zlib,
+            stream: browserLibs.stream,
+            assert: browserLibs.assert,
+            util: browserLibs.util
+        }
+    },
     devServer: {
         static: false,
         host: '0.0.0.0',
@@ -42,6 +52,10 @@ module.exports = {
         hints: false
     },
     plugins: [
+        new webpack.ProvidePlugin({
+            Buffer: [browserLibs.buffer, 'Buffer'],
+            process: browserLibs.process
+        }),
         new CopyWebpackPlugin({
             patterns: [
                 {

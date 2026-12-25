@@ -66,6 +66,7 @@
     "globals": "17.15.0",
     "js-md5": "0.7.3",
     "jsdoc": "4.0.5",
+    "node-libs-browser": "2.2.1",
     "pngjs": "3.3.3",
     "scratch-audio": "github:TurboWarp/scratch-audio#develop",
     "scratch-render": "github:TurboWarp/scratch-render#develop",
