@@ -139,7 +139,7 @@ test('accepts 0 as x and y position', () => {
     assert.strictEqual(m.getClientY(), 0);
 });
 
-test('clamps client coordinates before renderer conversion', t => {
+test('clamps client coordinates before renderer conversion', () => {
     const rt = new Runtime();
     const m = new Mouse(rt);
 
@@ -161,7 +161,6 @@ test('clamps client coordinates before renderer conversion', t => {
         canvasHeight: 360
     });
 
-    t.equal(convertedX, 480);
-    t.equal(convertedY, 0);
-    t.end();
+    assert.strictEqual(convertedX, 480);
+    assert.strictEqual(convertedY, 0);
 });

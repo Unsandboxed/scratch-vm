@@ -37,8 +37,8 @@ test('external', async () => {
     assert.strictEqual(text, 'test');
 });
 
-test('getOrderedExtendableValues', t => {
-    t.same(
+test('getOrderedExtendableValues', () => {
+    assert.deepStrictEqual(
         ScratchCommon.getOrderedExtendableValues(
             {NUM2: '2', mutation: {argumentids: '["NUM","NUM2"]'}, NUM: '1'},
             ['NUM']
@@ -46,7 +46,7 @@ test('getOrderedExtendableValues', t => {
         ['1', '2']
     );
 
-    t.same(
+    assert.deepStrictEqual(
         ScratchCommon.getOrderedExtendableValues(
             {NUM: '1', mutation: {argumentids: '["NUM","NUM2","LABEL"]'}},
             ['NUM'],
@@ -55,24 +55,22 @@ test('getOrderedExtendableValues', t => {
         ['1', 0]
     );
 
-    t.same(
+    assert.deepStrictEqual(
         ScratchCommon.getOrderedExtendableValues(null),
         []
     );
-
-    t.end();
 });
 
-test('extendable block helper API', t => {
-    t.equal(ScratchCommon.ExtenderInputType.INPUT_VALUE, 'input_value');
-    t.equal(ScratchCommon.ExtenderInputType.INPUT_DUMMY, 'input_dummy');
-    t.equal(ScratchCommon.ExtenderInputType.INPUT_STATEMENT, 'input_statement');
+test('extendable block helper API', () => {
+    assert.strictEqual(ScratchCommon.ExtenderInputType.INPUT_VALUE, 'input_value');
+    assert.strictEqual(ScratchCommon.ExtenderInputType.INPUT_DUMMY, 'input_dummy');
+    assert.strictEqual(ScratchCommon.ExtenderInputType.INPUT_STATEMENT, 'input_statement');
 
     const definition = ScratchCommon.defineExtendableInput(
         ScratchCommon.ExtenderInputType.INPUT_VALUE,
         {shadow: 'math_number', field: 'NUM', check: 'Number'}
     );
-    t.same(definition, {
+    assert.deepStrictEqual(definition, {
         type: 'input_value',
         shadow: 'math_number',
         field: 'NUM',
@@ -86,11 +84,11 @@ test('extendable block helper API', t => {
         {opcode: 'sum', text: 'sum [NUM] + [NUM2]'},
         {starts: [definition], proceeds: []}
     );
-    t.equal(block.opcode, 'sum');
-    t.same(block.extendable.starts, [definition]);
+    assert.strictEqual(block.opcode, 'sum');
+    assert.deepStrictEqual(block.extendable.starts, [definition]);
 
     const dummy = ScratchCommon.Extendable.dummy('+');
-    t.same(dummy, {
+    assert.deepStrictEqual(dummy, {
         type: 'input_dummy',
         shadow: null,
         field: null,
@@ -101,14 +99,12 @@ test('extendable block helper API', t => {
     });
 
     const value = ScratchCommon.Extendable.value({shadow: 'math_number', field: 'NUM'});
-    t.equal(value.type, 'input_value');
-    t.equal(value.shadow, 'math_number');
+    assert.strictEqual(value.type, 'input_value');
+    assert.strictEqual(value.shadow, 'math_number');
 
     const blockViaNamespace = ScratchCommon.Extendable.block(
         {opcode: 'sum2'},
         {starts: [value], proceeds: [dummy]}
     );
-    t.same(blockViaNamespace.extendable.proceeds[0], dummy);
-
-    t.end();
+    assert.deepStrictEqual(blockViaNamespace.extendable.proceeds[0], dummy);
 });

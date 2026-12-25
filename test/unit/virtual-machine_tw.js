@@ -100,7 +100,7 @@ test('deleteSprite does not skip half of the clones', () => {
     assert.strictEqual(vm.runtime.targets.length, 0, 'all clones removed from the runtime');
 });
 
-test('legacy extended sb3 json is parsed directly', async t => {
+test('legacy extended sb3 json is parsed directly', async () => {
     const vm = new VirtualMachine();
     const legacyProject = {
         projectVersion: 3,
@@ -122,14 +122,13 @@ test('legacy extended sb3 json is parsed directly', async t => {
 
     const parsed = await vm._tryParseExtendedSb3ProjectInput(JSON.stringify(legacyProject));
 
-    t.ok(parsed);
-    t.equal(parsed[0].projectVersion, 3);
-    t.same(parsed[0].projectStorage, legacyProject.projectStorage);
-    t.equal(parsed[1], null);
-    t.end();
+    assert.ok(parsed);
+    assert.strictEqual(parsed[0].projectVersion, 3);
+    assert.deepStrictEqual(parsed[0].projectStorage, legacyProject.projectStorage);
+    assert.strictEqual(parsed[1], null);
 });
 
-test('legacy extended sb3 zip is parsed directly', async t => {
+test('legacy extended sb3 zip is parsed directly', async () => {
     const vm = new VirtualMachine();
     const legacyProject = {
         projectVersion: 3,
@@ -152,19 +151,19 @@ test('legacy extended sb3 zip is parsed directly', async t => {
 
     const parsed = await vm._tryParseExtendedSb3ProjectInput(zipBuffer);
 
-    t.ok(parsed);
-    t.equal(parsed[0].projectVersion, 3);
-    t.equal(parsed[0].extensionStorage.legacy.mode, 'on');
-    t.ok(parsed[1]);
-    t.type(parsed[1].file('project.json'), 'object');
-    t.end();
+    assert.ok(parsed);
+    assert.strictEqual(parsed[0].projectVersion, 3);
+    assert.strictEqual(parsed[0].extensionStorage.legacy.mode, 'on');
+    assert.ok(parsed[1]);
+    const projectFile = parsed[1].file('project.json');
+    assert.ok(projectFile);
+    assert.strictEqual(typeof projectFile, 'object');
 });
 
-test('non-sb3 json does not parse as extended sb3', async t => {
+test('non-sb3 json does not parse as extended sb3', async () => {
     const vm = new VirtualMachine();
 
     const parsed = await vm._tryParseExtendedSb3ProjectInput(JSON.stringify({projectVersion: 2}));
 
-    t.equal(parsed, null);
-    t.end();
+    assert.strictEqual(parsed, null);
 });

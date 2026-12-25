@@ -24,7 +24,7 @@ test('Coordinates have limited precision', () => {
     assert.strictEqual(motion.getY({}, util), 1);
 });
 
-test('position reporter returns semantic position value', t => {
+test('position reporter returns semantic position value', () => {
     const rt = new Runtime();
     const motion = new Motion(rt);
     const sprite = new Sprite(null, rt);
@@ -34,7 +34,6 @@ test('position reporter returns semantic position value', t => {
     target.setXY(12.25, -7.5);
 
     const value = motion.getPosition({}, util);
-    t.equal(rt.getCustomTypeIdForValue(value), 'position');
-    t.same(value.toJSON(), {x: 12.25, y: -7.5});
-    t.end();
+    assert.strictEqual(rt.getCustomTypeIdForValue(value), 'position');
+    assert.deepStrictEqual(value.toJSON(), {x: 12.25, y: -7.5});
 });
