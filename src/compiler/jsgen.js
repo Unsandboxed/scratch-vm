@@ -704,23 +704,12 @@ class JSGenerator {
         script += 'const thread = globalState.thread;\n';
         if (this.isProcedure) {
             script += 'const procedureReturnV = [false, null];\n';
-        } else if (Object.keys(this.ir.procedures).length) {
-            script += 'thread.procedures = procedures;\n';
         }
 
         script += this.source;
 
         script += '});\n';
 
-        if (!this.isProcedure && Object.keys(this.ir.procedures).length) {
-            // Bind the fork handlers' procedure table once per entry and target,
-            // after publishing this function, as required by the recursive factory ABI.
-            script += 'var procedures = Object.create(null);\n';
-            for (const variant of Object.keys(this.ir.procedures)) {
-                const key = `"${sanitize(variant)}"`;
-                script += `procedures[${key}] = getProcedure(${key});\n`;
-            }
-        }
         for (const varValue of Object.keys(this._setupVariables)) {
             const varName = this._setupVariables[varValue];
             script += `var ${varName} = ${varValue};\n`;

@@ -54,11 +54,11 @@ module.exports = function (compilerData, {
             // TODO still need to evaluate arguments for side effects
             return '""';
         }
+        const procedureReference = jsg.evaluateOnce(`getProcedure("${sanitize(procedureVariant)}")`);
         if (block instanceof IntermediateInput) {
             // Recursion makes this complicated because:
             //  - We need to yield *between* each call in the same command block
             //  - We need to evaluate arguments *before* that yield happens
-            const procedureReference = `thread.procedures["${sanitize(procedureVariant)}"]`;
             const args = [];
             for (const input of node.arguments) {
                 if (input instanceof IntermediateInput) {
@@ -95,7 +95,7 @@ module.exports = function (compilerData, {
             jsg.yieldNotWarp();
         }
 
-        let callSrc = `thread.procedures["${sanitize(procedureVariant)}"](`;
+        let callSrc = `${procedureReference}(`;
         const args = [];
         for (const input of node.arguments) {
             if (input instanceof IntermediateInput) {
