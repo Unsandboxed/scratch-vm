@@ -5,6 +5,7 @@ if (typeof TextEncoder === 'undefined') {
     _TextEncoder = TextEncoder;
 }
 const EventEmitter = require('events');
+const {Buffer} = require('buffer');
 const JSZip = require('@turbowarp/jszip');
 const UnsandboxedExtensions = require('extensions');
 
@@ -1157,11 +1158,8 @@ class VirtualMachine extends EventEmitter {
             const localDevURL = this._getUnsandboxedDevExtensionURL(extensionID);
             if (localDevURL && await this._isUnsandboxedDevServerReachable()) {
                 if (!this.extensionManager.isExtensionLoaded(extensionID)) {
-                    if (await this.securityManager.canLoadExtensionFromProject(localDevURL)) {
-                        extensionPromises.push(this.extensionManager.loadExtensionURL(localDevURL));
-                    } else {
-                        throw new Error(`Permission to load extension denied: ${extensionID}`);
-                    }
+                    customExtensionIDs.push(extensionID);
+                    customExtensionURLs.push(localDevURL);
                 }
             } else if (this.extensionManager.isExtensionLoaded(extensionID)) {
                 // Already loaded

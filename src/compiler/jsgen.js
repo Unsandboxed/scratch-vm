@@ -198,7 +198,7 @@ class JSGenerator {
                     const substackReturn = this.localVariables.next();
                     source += `const ${substackReturn} = (yield* (function*() {\n`;
                     source += this.descendStackForSource(node.substacks[index], _frame);
-                    source += `return \"\";\n`;
+                    source += 'return "";\n';
                     source += `})());\n`;
                     source += `${branchVariable}.stackFrame.returnValue = ${substackReturn};\n`;
                     source += `${branchVariable}.returnValue = ${substackReturn};\n`;
@@ -304,7 +304,7 @@ class JSGenerator {
                         const substackReturn = this.localVariables.next();
                         this.source += `const ${substackReturn} = (yield* (function*() {\n`;
                         this.source += this.descendStackForSource(node.substacks[index], _frame);
-                        this.source += `return \"\";\n`;
+                        this.source += 'return "";\n';
                         this.source += `})());\n`;
                         this.source += `${branchVariable}.stackFrame.returnValue = ${substackReturn};\n`;
                         this.source += `${branchVariable}.returnValue = ${substackReturn};\n`;

@@ -2,6 +2,22 @@ const {test} = require('node:test');
 const assert = require('node:assert');
 const VirtualMachine = require('../../src/virtual-machine');
 
+test('Local development extensions load only after all project permissions are granted', async () => {
+    const vm = new VirtualMachine();
+    const localURL = 'http://localhost:8000/local.js';
+    const otherURL = 'https://example.com/other.js';
+    vm._getUnsandboxedDevExtensionURL = id => id === 'local' ? localURL : null;
+    vm._isUnsandboxedDevServerReachable = () => true;
+    const loaded = [];
+    vm.extensionManager.loadExtensionURL = url => loaded.push(url);
+    vm.securityManager.canLoadExtensionFromProject = url => url === localURL;
+    await assert.rejects(vm._loadExtensions(['local', 'other'], new Map([['other', otherURL]])),
+        /Permission to load extension denied: other/);
+    assert.deepStrictEqual(loaded, []);
+    await vm._loadExtensions(['local']);
+    assert.deepStrictEqual(loaded, [localURL]);
+});
+
 test('Loading project uses default extension URLs', async () => {
     const vm = new VirtualMachine();
     const events = [];

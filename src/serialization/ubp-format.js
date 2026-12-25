@@ -651,7 +651,7 @@ E.serializeTarget = function (target, extensions, runtime, {
     includeFrameLockState = false
 } = {}) {
     const obj = Object.create(null);
-    let targetExtensions = [];
+    let targetExtensions;
     obj.isStage = target.isStage;
     obj.name = obj.isStage ? 'Stage' : target.name;
     const vars = E.serializeVariables(target.variables, runtime, {
@@ -1137,7 +1137,7 @@ E.deserializeInputs = function (inputs, parentId, blocks) {
         const inputDescArr = inputs[inputName];
         // If this block has already been deserialized (it's not an array) skip it
         if (!Array.isArray(inputDescArr)) continue;
-        let block = null;
+        let block;
         let shadow = null;
         const blockShadowInfo = inputDescArr[0];
         if (blockShadowInfo === E.INPUT_SAME_BLOCK_SHADOW) {

@@ -581,8 +581,8 @@ class Thread {
         const blocks = this.blockContainer; const stackFrame = this.peekStackFrame();
 
         if (!stackFrame._breakData) {
-            let frameData = false;
-            if (!(frameData = Thread.getLoopFrame(this))) return;
+            const frameData = Thread.getLoopFrame(this);
+            if (!frameData) return;
             const loopFrameBlock = frameData[0];
             const afterLoop = blocks.getBlock(loopFrameBlock).next;
             stackFrame._breakData = {loopFrameBlock, afterLoop};
@@ -619,8 +619,8 @@ class Thread {
         const blocks = this.blockContainer; const stackFrame = this.peekStackFrame();
 
         if (!stackFrame._continueData) {
-            let frameData = false;
-            if (!(frameData = Thread.getLoopFrame(this))) return;
+            const frameData = Thread.getLoopFrame(this);
+            if (!frameData) return;
             stackFrame._continueData = frameData[0];
         }
 

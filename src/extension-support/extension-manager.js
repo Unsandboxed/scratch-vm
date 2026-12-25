@@ -1412,7 +1412,7 @@ class ExtensionManager {
                     continue;
                 }
 
-                const placeholderPattern = /\[([^\[\]]+)\]/g;
+                const placeholderPattern = /\[([^[\]]+)\]/g;
                 let cursor = 0;
                 let match;
                 while ((match = placeholderPattern.exec(line)) !== null) {

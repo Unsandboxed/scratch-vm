@@ -1022,7 +1022,7 @@ class Runtime extends RuntimeConstants {
                 continue;
             }
 
-            let matches = false;
+            let matches;
             try {
                 matches = Boolean(builtInType.test(value));
             } catch (e) {
@@ -1044,7 +1044,7 @@ class Runtime extends RuntimeConstants {
         }
 
         for (const [typeId, registration] of this._customTypeRegistry.entries()) {
-            let matches = false;
+            let matches;
             try {
                 matches = Boolean(registration.test(value));
             } catch (e) {
