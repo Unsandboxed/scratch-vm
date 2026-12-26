@@ -121,13 +121,22 @@ class BlockUtility {
      * - Target-like object: return that target (or runtime-rebound target by id).
      * - Target custom-type value object: {spriteId|targetId|id|name, ...}
      * - String target id: return the exact target.
-     * - String sprite name: return the parent/original sprite target.
+     * - Sprite name (including numeric or boolean inputs): return the parent/original sprite target.
      *
      * @param {*} value Ambiguous target reference.
      * @return {?Target} Resolved target, if found.
      */
     resolveTarget (value) {
-        const runtime = this.runtime;
+        return BlockUtility.resolveTarget(value, this.runtime);
+    }
+
+    /**
+     * Resolve a target without requiring an initialized block utility.
+     * @param {*} value Ambiguous target reference.
+     * @param {Runtime} runtime Runtime containing the target.
+     * @return {?Target} Resolved target, if found.
+     */
+    static resolveTarget (value, runtime) {
         if (!runtime || value === null || typeof value === 'undefined') {
             return null;
         }
@@ -163,6 +172,10 @@ class BlockUtility {
 
         if (typeof value === 'string') {
             return getTargetById(value) || getBySpriteName(value);
+        }
+
+        if (typeof value === 'number' || typeof value === 'boolean') {
+            return getBySpriteName(String(value));
         }
 
         if (typeof value !== 'object') {

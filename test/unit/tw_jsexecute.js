@@ -10,6 +10,19 @@ const evaluateRuntimeFunction = (functionName, js = functionName) => {
     return jsexecute.scopedEval(js, functions);
 };
 
+test('retiring after synchronous clone startup retires the creator, not the clone', () => {
+    const retired = [];
+    const target = {runtime: {sequencer: {retireThread: thread => retired.push(thread)}}};
+    const retire = evaluateRuntimeFunction('retire');
+    const clone = {target, compiledFunction: retire};
+    const creator = {target, compiledFunction: () => {
+        jsexecute(clone);
+        retire();
+    }};
+    jsexecute(creator);
+    assert.deepStrictEqual(retired, [clone, creator]);
+});
+
 test('runtimeFunctions are valid', () => {
     for (const functionName of Object.keys(jsexecute.runtimeFunctions)) {
         const fn = evaluateRuntimeFunction(functionName);

@@ -633,6 +633,8 @@ class Runtime extends RuntimeConstants {
          * Map of spoofed param values (all lowercase) to values they should return.
          */
         this.spoofedProcedureParamValues = Object.create(null);
+        // Native projects cast %b reporters. Scratch imports preserve the argument value.
+        this.castBooleanProcedureArguments = true;
 
         /**
          * TW: We support a "packaged runtime" mode. This can be used when:
@@ -3257,6 +3259,7 @@ class Runtime extends RuntimeConstants {
      */
     dispose () {
         this.stopAll();
+        this.castBooleanProcedureArguments = true;
         // Deleting each target's variable's monitors.
         this.targets.forEach(target => {
             if (target.isOriginal) target.deleteMonitors();

@@ -18,6 +18,7 @@ const globalState = {
     Trig: require('../util/tw-trig'),
     log: require('../util/log'),
     blockUtility: require('./compat-block-utility'),
+    resolveTarget: require('../engine/block-utility').resolveTarget,
     /** @type{import("../engine/thread")?} */
     thread: null
 };
@@ -491,8 +492,11 @@ runtimeFunctions.randomInt = () => `var randomInt = (low, high) => low + Math.fl
  */
 runtimeFunctions.randomFloat = () => `var randomFloat = (low, high) => (Math.random() * (high - low)) + low`;
 
-baseRuntime += `const randomCharacter = (string) => string[Math.round(Math.random() * (string.length - 1))];
-const getCharacter = (string, index) => ((index === 'last' ? string.at(-1) : (index === 'random' ? randomCharacter(string) : string[+index - 1])) || '');`;
+baseRuntime += `const getCharacter = (string, index) => {
+    if (index === 'last') return string.charAt(string.length - 1);
+    if (index === 'random') return string.charAt(Math.floor(Math.random() * string.length));
+    return string.charAt(Math.floor(+index || 0) - 1);
+};`;
 
 /**
  * Create and start a timer.
@@ -535,7 +539,7 @@ runtimeFunctions.distance = () => `var distance = menu => {
         targetX = thread.target.runtime.camera.x;
         targetY = thread.target.runtime.camera.y;
     } else {
-        const distTarget = globalState.blockUtility.resolveTarget(menu);
+        const distTarget = globalState.resolveTarget(menu, thread.target.runtime);
         if (!distTarget) return 10000;
         targetX = distTarget.x;
         targetY = distTarget.y;
@@ -563,7 +567,7 @@ runtimeFunctions.listIndex = () => `var listIndexSlow = (index, length) => {
         }
         return -1;
     }
-    index = (+index || 0) | 0;
+    index = Math.floor(+index || 0);
     if (index < 1 || index > length) {
         return -1;
     }
@@ -573,8 +577,8 @@ var listIndex = (index, length) => {
     if (typeof index !== 'number') {
       return listIndexSlow(index, length);
     }
-    index = index | 0;
-    return index < 1 || index > length ? -1 : index - 1;
+    index = Math.floor(index);
+    return index >= 1 && index <= length ? index - 1 : -1;
 }`;
 
 /**
@@ -592,7 +596,7 @@ runtimeFunctions.listGet = (use, suffix) => `var listGetSlow${suffix} = (list, i
 };
 var listGet${suffix} = (list, idx) => {
     if (typeof idx === 'number' && idx >= 1) {
-        const item = list[(idx | 0) - 1];
+        const item = list[Math.floor(idx) - 1];
         return item === undefined ? '' : item;
     }
     return listGetSlow${suffix}(list, idx);
@@ -780,6 +784,7 @@ runtimeFunctions.yieldThenCallGenerator = () => `var yieldThenCallGenerator = fu
  * @param {import("../engine/thread")} thread The thread to step.
  */
 const execute = thread => {
+    const previousThread = globalState.thread;
     try {
         globalState.thread = thread;
         if (thread.status === 5 /* STATUS_PAUSED */) return;
@@ -792,6 +797,9 @@ const execute = thread => {
         if (e !== RETIRE_MAGIC) {
             throw e;
         }
+    } finally {
+        // Clone startup can step a second compiled thread before its creator returns.
+        globalState.thread = previousThread;
     }
 };
 

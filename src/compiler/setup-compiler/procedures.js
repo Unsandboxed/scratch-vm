@@ -218,7 +218,13 @@ module.exports = function (compilerData, {
             } else if (Object.prototype.hasOwnProperty.call(runtime.spoofedProcedureParamValues, param)) {
                 return stg.createConstantInput(runtime.spoofedProcedureParamValues[param](2) ?? false, true);
             }
+            if (!runtime.castBooleanProcedureArguments) {
+                return new IntermediateInput('procedures.paramater', InputType.ANY, {name});
+            }
             return new IntermediateInput('procedures.parameter_boolean', this.type, {name});
+        }
+        if (!runtime.castBooleanProcedureArguments) {
+            return new IntermediateInput('argument.reporter_string_number', InputType.ANY, {index});
         }
         return new IntermediateInput(this.ir_opcode, this.type, {index});
         // eslint-disable-next-line no-unused-vars

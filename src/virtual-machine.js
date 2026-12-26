@@ -1109,7 +1109,9 @@ class VirtualMachine extends EventEmitter {
         const runtime = this.runtime;
         const deserializePromise = function () {
             const {isUBPProject} = require('./serialization/ubp');
-            if (isUBPProject(projectJSON)) {
+            const isUBP = isUBPProject(projectJSON);
+            runtime.castBooleanProcedureArguments = isUBP;
+            if (isUBP) {
                 const ubp = require('./serialization/ubp-format');
                 return ubp.deserialize(projectJSON, runtime, zip);
             }

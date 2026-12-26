@@ -106,9 +106,9 @@ class Sequencer {
 
             numActiveThreads = 0;
             let stoppedThread = false;
-            // Attempt to run each thread one time.
+            // Finish this pass on the same list even if stopAll replaces the next tick's list.
             const threads = this.runtime.threads;
-            for (let i = 0; i < this.runtime.threads.length; i++) {
+            for (let i = 0; i < threads.length; i++) {
                 const activeThread = this.activeThread = threads[i];
                 // Check if the thread is done so it is not executed.
                 if (activeThread.stack.length === 0 ||

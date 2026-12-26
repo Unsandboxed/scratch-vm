@@ -226,16 +226,15 @@ module.exports = function (compilerData, {
         // Dirty hack: automatically enable warp timer for this block if it uses timer
         // This fixes project that do things like "repeat until timer > 0.5"
         stg.usesTimer = false;
-        const needsWarpTimer = stg.usesTimer;
-        this.yields = stg.analyzeLoop() || needsWarpTimer;
         const condition = stg.descendInputOfBlock(block, 'CONDITION').toType(InputType.BOOLEAN);
+        const needsWarpTimer = stg.usesTimer;
         return new IntermediateStackBlock('control.while', {
             condition: new IntermediateInput('operator.not', InputType.BOOLEAN, {
                 operand: condition
             }),
             do: stg.descendSubstack(block, 'SUBSTACK'),
             warpTimer: needsWarpTimer
-        }, this.yields);
+        }, stg.analyzeLoop() || needsWarpTimer);
     }, null, {
         input: false,
         dynamicChanges: true

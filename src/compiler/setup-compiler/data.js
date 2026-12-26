@@ -196,7 +196,7 @@ module.exports = function (compilerData, {
             if (node.index.isAlwaysType(InputType.NUMBER_INTERPRETABLE | InputType.NUMBER_NAN)) {
                 return `(${
                     jsg.referenceVariable(node.list)
-                }.value[${jsg.descendInput(node.index.toType(InputType.NUMBER_INDEX))} - 1] ?? "")`;
+                }.value[Math.floor(${jsg.descendInput(node.index)}) - 1] ?? "")`;
             }
             if (node.index.isConstant('last')) {
                 return `(${

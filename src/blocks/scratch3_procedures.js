@@ -194,7 +194,7 @@ class Scratch3ProcedureBlocks {
             // call, the default is always 0.
             return 0;
         }
-        return Cast.toBoolean(value);
+        return this.runtime.castBooleanProcedureArguments ? Cast.toBoolean(value) : value;
     }
 
     argumentReporterArray (args, util) {

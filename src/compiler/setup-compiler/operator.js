@@ -229,7 +229,7 @@ module.exports = function (compilerData, {
     });
     compilerData.registerBlock('operator_not', function (stg, block) {
         return new IntermediateInput(this.ir_opcode, this.type, {
-            operand: stg.descendInputOfBlock(block, 'OPERAND')
+            operand: stg.descendInputOfBlock(block, 'OPERAND').toType(InputType.BOOLEAN)
         });
     }, function (jsg, block) {
         return `!${jsg.descendInput(block.inputs.operand)}`;
@@ -275,29 +275,12 @@ module.exports = function (compilerData, {
     });
     compilerData.registerBlock('operator_letter_of', function (stg, block) {
         return new IntermediateInput(this.ir_opcode, this.type, {
-            letter: stg.descendInputOfBlock(block, 'LETTER').toType(InputType.STRING),
+            letter: stg.descendInputOfBlock(block, 'LETTER'),
             string: stg.descendInputOfBlock(block, 'STRING').toType(InputType.STRING)
         });
     }, function (jsg, block) {
         const node = block.inputs;
-        if (node.letter.isAlwaysType(InputType.NUMBER)) {
-            return `(${jsg.descendInput(node.string)}[${jsg.descendInput(node.letter)}] || "")`;
-        }
-        if (node.letter.isConstant('random')) {
-            /* if (node.string.opcode === InputOpcode.CONSTANT) {
-                const str = jsg.descendInput(node.string);
-                const length = str.length - 2;
-                return `((${str})[${Math.round(Math.random() * (length - 1))}] || "")`;
-            } */
-            return `randomCharacter(${jsg.descendInput(node.string)})`;
-        }
-        if (node.letter.isConstant('last')) {
-            return `((${jsg.descendInput(node.string)}).at(-1) || "")`;
-        }
-        // todo: maybe use some IR trickery to scan for "random" and "last" to midigate this
-        return `(getCharacter(${jsg.descendInput(node.string)}, ${
-            jsg.descendInput(node.letter.toType(InputType.NUMBER))
-        }) || "")`;
+        return `getCharacter(${jsg.descendInput(node.string)}, ${jsg.descendInput(node.letter)})`;
     }, {
         input: true,
         type: InputType.STRING

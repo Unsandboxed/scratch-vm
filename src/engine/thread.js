@@ -737,9 +737,12 @@ class Thread {
         let callCount = 5; // Max number of enclosing procedure calls to examine.
         const sp = this.stackFrames.length - 1;
         for (let i = sp - 1; i >= 0; i--) {
-            const blockId = this.stack[i];
-            const block = this.stackFrames[i].targetContext.blocks.getBlock(blockId);
-            if (block.opcode === 'procedures_call' &&
+            // A reporter call may be executing inside the command on the stack.
+            const frame = this.stackFrames[i];
+            const blockId = frame.op ? frame.op.id : this.stack[i];
+            const block = frame.targetContext.blocks.getBlock(blockId) ||
+                this.target.runtime.flyoutBlocks.getBlock(blockId);
+            if (block && block.opcode === 'procedures_call' &&
                 block.mutation.proccode === procedureCode) {
                 return true;
             }

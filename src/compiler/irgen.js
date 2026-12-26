@@ -425,20 +425,20 @@ class ScriptTreeGenerator {
             };
         }
 
-        const oldBlocks = this.blocks;
-
-        let definitionId = this.blocks.getProcedureDefinition(procedureCode);
+        let definitionBlocks = this.blocks;
+        let definitionId = definitionBlocks.getProcedureDefinition(procedureCode);
         if (!definitionId) {
-            [{blocks: this.blocks}, definitionId] = this.runtime.getGlobalProcedureDefinition(procedureCode);
+            const [target, globalDefinition] = this.runtime.getGlobalProcedureDefinition(procedureCode);
+            if (!target) return {opcode: StackOpcode.NOP, yields: false};
+            definitionBlocks = target.blocks;
+            definitionId = globalDefinition;
         }
 
-        const definitionBlock = this.blocks.getBlock(definitionId);
+        const definitionBlock = definitionBlocks.getBlock(definitionId);
         if (!definitionBlock) {
             return {opcode: StackOpcode.NOP, yields: false};
         }
-        const innerDefinition = this.blocks.getBlock(definitionBlock.inputs.custom_block.block);
-
-        this.blocks = oldBlocks;
+        const innerDefinition = definitionBlocks.getBlock(definitionBlock.inputs.custom_block.block);
 
         let isWarp = this.script.isWarp;
         if (!isWarp) {
@@ -471,8 +471,6 @@ class ScriptTreeGenerator {
                 args.push(value);
             }
         }
-
-        this.blocks = oldBlocks;
 
         return {
             opcode: 'procedures.call',
