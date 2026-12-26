@@ -2,6 +2,7 @@
 
 const StringUtil = require('../util/string-util');
 const Cast = require('../util/cast');
+const {getIfBranches} = require('../util/extendable-arguments');
 const BlockType = require('../extension-support/block-type');
 const Variable = require('../engine/variable');
 const log = require('../util/log');
@@ -300,6 +301,27 @@ class ScriptTreeGenerator {
      * @returns {IntermediateStackBlock} Compiled node for this block.
      */
     descendStackedBlock (block) {
+        if (block.opcode === 'control_if_else_extends') {
+            const kinds = getIfBranches(block.mutation);
+            if (kinds) {
+                let tail = new IntermediateStack();
+                for (let i = kinds.length - 1; i >= 0; i--) {
+                    const suffix = i ? i + 1 : '';
+                    const body = this.descendSubstack(block, `SUBSTACK${suffix}`);
+                    if (kinds[i] === 'else') {
+                        tail = body;
+                    } else {
+                        const name = `CONDITION${suffix}`;
+                        const condition = block.inputs[name] ? this.descendInputOfBlock(block, name) :
+                            this.createConstantInput(false);
+                        tail = new IntermediateStack([new IntermediateStackBlock('control.if_else', {
+                            condition: condition.toType(InputType.BOOLEAN), whenTrue: body, whenFalse: tail
+                        })]);
+                    }
+                }
+                return tail.blocks[0];
+            }
+        }
         if (compatBlocks.stacked.includes(block.opcode)) {
             return this.descendCompatLayerStack(block);
         }

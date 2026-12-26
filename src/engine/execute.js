@@ -3,6 +3,7 @@ const BlocksExecuteCache = require('./blocks-execute-cache');
 const log = require('../util/log');
 const Thread = require('./thread');
 const Cast = require('../util/cast');
+const {getIfBranches} = require('../util/extendable-arguments');
 
 const ExecuteInternals = {
     /**
@@ -394,7 +395,11 @@ class BlockCached {
         // operations can later be run in the order they appear in correctly
         // executing the operations quickly in a flat loop instead of needing to
         // recursivly iterate them.
-        for (const inputName in this._inputs) {
+        const branches = this.opcode === 'control_if_else_extends' && getIfBranches(this.mutation);
+        const lazyConditions = branches && branches.includes('elseif');
+        const inputNames = lazyConditions ? branches.map((kind, i) =>
+            `CONDITION${i ? i + 1 : ''}`).filter(name => this._inputs[name]) : Object.keys(this._inputs);
+        for (const inputName of inputNames) {
             const input = this._inputs[inputName];
             if (input.block) {
                 const inputCached = BlocksExecuteCache.getCached(blockContainer, input.block, BlockCached);
@@ -411,6 +416,14 @@ class BlockCached {
                 // store their value on args.
                 if (inputCached._isShadowBlock) {
                     this._argValues[inputName] = inputCached._shadowValue;
+                }
+                if (lazyConditions) {
+                    // Check the condition after its reporters finish, including after an async resume.
+                    if (!this._branchChecks) this._branchChecks = new Map();
+                    const end = this._ops.length;
+                    const checks = this._branchChecks.get(end) || [];
+                    checks.push(inputName);
+                    this._branchChecks.set(end, checks);
                 }
             }
         }
@@ -540,6 +553,10 @@ ExecuteInternals.execute = function (sequencer, thread) {
     const start = i;
 
     for (; i < length; i++) {
+        if (blockCached._branchChecks) {
+            const checks = blockCached._branchChecks.get(i);
+            if (checks && checks.some(name => Cast.toBoolean(blockCached._argValues[name]))) i = length - 1;
+        }
         const lastOperation = i === length - 1;
         const opCached = ops[i];
         currentStackFrame.op = opCached;

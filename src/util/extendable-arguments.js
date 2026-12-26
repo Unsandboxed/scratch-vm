@@ -124,6 +124,28 @@ const getOrderedExtendableValues = (args, preferredPrefixes = [], defaultValue =
     return orderedKeys.map(key => args[key]);
 };
 
+const parseBranchKinds = mutation => {
+    const raw = mutation && mutation.branchkinds;
+    if (Array.isArray(raw)) return raw.filter(kind => typeof kind === 'string');
+    if (typeof raw !== 'string') return [];
+    try {
+        const kinds = JSON.parse(raw);
+        return Array.isArray(kinds) ? kinds.filter(kind => typeof kind === 'string') : [];
+    } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        return [];
+    }
+};
+
+const getIfBranches = mutation => {
+    const kinds = parseBranchKinds(mutation);
+    if (kinds[0] !== 'if' || !kinds.slice(1).every((kind, i) =>
+        kind === 'elseif' || (kind === 'else' && i === kinds.length - 2))) return null;
+    return kinds;
+};
+
 module.exports = {
-    getOrderedExtendableValues
+    getOrderedExtendableValues,
+    parseBranchKinds,
+    getIfBranches
 };

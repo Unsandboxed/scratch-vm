@@ -1,4 +1,6 @@
 // @ts-check
+const {getOrderedExtendableValues} = require('../../util/extendable-arguments');
+
 module.exports = function (compilerData, {
     IntermediateInput,
     InputType,
@@ -86,6 +88,23 @@ module.exports = function (compilerData, {
         input: true,
         type: InputType.BOOLEAN
     });
+    for (const opcode of ['operator_add', 'operator_subtract', 'operator_multiply', 'operator_divide',
+        'operator_and', 'operator_or']) {
+        const binary = compilerData.inputs.get(opcode);
+        const boolean = binary.type === InputType.BOOLEAN;
+        const type = boolean ? InputType.BOOLEAN : InputType.NUMBER;
+        compilerData.registerBlock(`${opcode}_extends`, (stg, block) => {
+            const operands = getOrderedExtendableValues({...block.inputs, mutation: block.mutation},
+                boolean ? ['OPERAND', 'BOOL', 'INPUT'] : ['NUM'], null);
+            const values = operands.map(input => input ?
+                stg.descendInputOfBlock(block, input.name).toType(type) : stg.createConstantInput(boolean ? false : 0));
+            if (!values.length) {
+                return stg.createConstantInput(boolean ? false : Number(['operator_multiply', 'operator_divide'].includes(opcode)));
+            }
+            return values.reduce((left, right) =>
+                new IntermediateInput(binary.ir_opcode, binary.type, {left: left.toType(type), right}));
+        }, null, {input: true, type: binary.type});
+    }
     compilerData.registerBlock([
         'operator_equals',
         'operator_gt',
