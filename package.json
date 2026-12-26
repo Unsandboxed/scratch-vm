@@ -42,7 +42,7 @@
     "scratch-translate-extension-languages": "^1.0.7",
     "text-encoding": "0.7.0",
     "uuid": "8.3.2",
-    "@turbowarp/scratch-storage": "github:Unsandboxed/scratch-storage#a3babf9a31ab7c5fb56bee4e36cb906f1512f196",
+    "@turbowarp/scratch-storage": "github:Unsandboxed/scratch-storage#13b246cceb7f9112fca2870e1a8d7b06cdff6404",
     "base64-js": "^1.5.1",
     "extensions": "github:Unsandboxed/extensions#develop-builds",
     "fp-ts": "^2.16.11",

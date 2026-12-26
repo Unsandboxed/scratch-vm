@@ -14,7 +14,7 @@ test('getByMd5ext from zip root', async () => {
     zip.file('00000000000000000000000000000000.svg', new Uint8Array([1, 2, 3]));
 
     const asset = await AssetUtil.getByMd5ext(
-        rt, zip, rt.storage.AssetType.SVG, '00000000000000000000000000000000.svg'
+        rt, zip, rt.storage.AssetType.ImageVector, '00000000000000000000000000000000.svg'
     );
     assert.deepEqual(asset.data, new Uint8Array([1, 2, 3]));
 });
@@ -28,7 +28,7 @@ test('getByMd5ext from zip subdirectory', async () => {
     zip.file('folder/00000000000000000000000000000000.svg', new Uint8Array([25, 26, 27]));
 
     const asset = await AssetUtil.getByMd5ext(
-        rt, zip, rt.storage.AssetType.SVG, '00000000000000000000000000000000.svg'
+        rt, zip, rt.storage.AssetType.ImageVector, '00000000000000000000000000000000.svg'
     );
     assert.deepEqual(asset.data, new Uint8Array([25, 26, 27]));
 });
@@ -41,7 +41,7 @@ test('getByMd5ext from zip recomputes md5', async () => {
     zip.file('00000000000000000000000000000000.svg', new Uint8Array([1, 2, 3]));
 
     const asset = await AssetUtil.getByMd5ext(
-        rt, zip, rt.storage.AssetType.SVG, '00000000000000000000000000000000.svg'
+        rt, zip, rt.storage.AssetType.ImageVector, '00000000000000000000000000000000.svg'
     );
     assert.strictEqual(asset.assetId, '5289df737df57326fcdd22597afb1fac');
 });
@@ -53,7 +53,7 @@ test('getByMd5ext from storage with null zip', async t => {
     rt.attachStorage(makeTestStorage());
 
     rt.storage.load = (assetType, md5, ext) => {
-        t.assert.strictEqual(assetType, rt.storage.AssetType.SVG);
+        t.assert.strictEqual(assetType, rt.storage.AssetType.ImageVector);
         t.assert.strictEqual(md5, '00000000000000000000000000000000');
         t.assert.strictEqual(ext, 'svg');
         return Promise.resolve({
@@ -62,7 +62,7 @@ test('getByMd5ext from storage with null zip', async t => {
     };
 
     const asset = await AssetUtil.getByMd5ext(
-        rt, null, rt.storage.AssetType.SVG, '00000000000000000000000000000000.svg'
+        rt, null, rt.storage.AssetType.ImageVector, '00000000000000000000000000000000.svg'
     );
     t.assert.ok(asset.fromStorage);
 });
