@@ -14,6 +14,7 @@ const MonitorRecord = require('../engine/monitor-record');
 const StageLayering = require('../engine/stage-layering');
 const log = require('../util/log');
 const uid = require('../util/uid');
+const {convertScratchBlocksToUnsandboxed, convertUnsandboxedBlocksToScratch} = require('./sb3-ubp-reserialization');
 const MathUtil = require('../util/math-util');
 const StringUtil = require('../util/string-util');
 const VariableUtil = require('../util/variable-util');
@@ -663,6 +664,7 @@ E.serializeTarget = function (target, extensions, runtime, {
     obj.lists = vars.lists;
     obj.broadcasts = vars.broadcasts;
     [obj.blocks, targetExtensions] = E.serializeBlocks(target.blocks, runtime);
+    convertUnsandboxedBlocksToScratch(obj.blocks, E);
     obj.comments = E.serializeComments(target.comments);
     obj.frames = E.serializeFrames(target.frames || {}, {
         includeLockState: includeFrameLockState
@@ -1402,6 +1404,7 @@ E.parseScratchObject = function (object, runtime, extensions, zip, assets, custo
     }
     if (Object.prototype.hasOwnProperty.call(object, 'blocks')) {
         E.deserializeBlocks(object.blocks);
+        convertScratchBlocksToUnsandboxed(object.blocks);
         // Fix various things that spork broke.
         fixSporkCompatibility(object.blocks);
         // Take another pass to create objects and add extensions
