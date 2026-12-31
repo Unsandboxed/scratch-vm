@@ -2224,6 +2224,7 @@ class VirtualMachine extends EventEmitter {
             ` h="${Math.round(frame.height)}"` +
             ` title="${escapeXmlAttr(frame.title || 'New Group')}"` +
             ` color="${escapeXmlAttr(frame.color || '#4C97FF')}"` +
+            (frame.customColor ? ` customcolor="${escapeXmlAttr(frame.customColor)}"` : '') +
             (frame.minimized ? ' minimized="true"' : '') +
             (frame.locked ? ' locked="true"' : '') +
             '/>'

@@ -594,6 +594,7 @@ E.serializeComments = function (comments) {
         serializedComment.width = comment.width;
         serializedComment.height = comment.height;
         serializedComment.minimized = comment.minimized;
+        if (comment.customColor) serializedComment.customColor = comment.customColor;
 
         if (comment.text.length > E.UPSTREAM_MAX_COMMENT_LENGTH) {
             // Upstream's scratch-parser will refuse to load projects if the text is too long, so to maximize
@@ -626,6 +627,7 @@ E.serializeFrames = function (frames, {
         serializedFrame.height = frame.height;
         serializedFrame.title = frame.title;
         serializedFrame.color = frame.color;
+        if (frame.customColor) serializedFrame.customColor = frame.customColor;
         serializedFrame.minimized = Boolean(frame.minimized);
         if (includeLockState) {
             serializedFrame.locked = Boolean(frame.locked);
@@ -1510,6 +1512,7 @@ E.parseScratchObject = function (object, runtime, extensions, zip, assets, custo
             if (comment.blockId) {
                 newComment.blockId = comment.blockId;
             }
+            if (/^#[\da-f]{6}$/i.test(comment.customColor)) newComment.customColor = comment.customColor;
             target.comments[newComment.id] = newComment;
         }
     }
@@ -1525,6 +1528,7 @@ E.parseScratchObject = function (object, runtime, extensions, zip, assets, custo
                 height: typeof frame.height === 'number' ? frame.height : 150,
                 title: typeof frame.title === 'string' ? frame.title : 'New Group',
                 color: typeof frame.color === 'string' ? frame.color : '#4C97FF',
+                customColor: /^#[\da-f]{6}$/i.test(frame.customColor) ? frame.customColor : undefined,
                 minimized: Boolean(frame.minimized),
                 locked: Boolean(frame.locked)
             };

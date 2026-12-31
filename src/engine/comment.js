@@ -29,7 +29,8 @@ class Comment {
     }
 
     toXML () {
-        return `<comment id="${xmlEscape(this.id)}" x="${this.x}" y="${
+        const color = this.customColor ? ` customcolor="${xmlEscape(this.customColor)}"` : '';
+        return `<comment id="${xmlEscape(this.id)}"${color} x="${this.x}" y="${
             this.y}" w="${this.width}" h="${this.height}" pinned="${
             this.blockId !== null}" minimized="${this.minimized}">${xmlEscape(this.text)}</comment>`;
     }

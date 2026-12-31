@@ -550,6 +550,8 @@ class Blocks {
                 const currTarget = this.runtime.getEditingTarget();
                 currTarget.createComment(e.commentId, e.blockId, e.text,
                     e.xy.x, e.xy.y, e.width, e.height, e.minimized);
+                const color = e.xml && e.xml.getAttribute('customcolor');
+                if (color) currTarget.comments[e.commentId].customColor = color;
 
                 if (currTarget.comments[e.commentId].x === null &&
                     currTarget.comments[e.commentId].y === null) {
@@ -575,6 +577,7 @@ class Blocks {
                 }
                 const comment = currTarget.comments[e.commentId];
                 const change = e.newContents_;
+                if ('customColor' in change) comment.customColor = change.customColor;
                 if (Object.prototype.hasOwnProperty.call(change, 'minimized')) {
                     comment.minimized = change.minimized;
                 }
@@ -648,6 +651,7 @@ class Blocks {
                         height: Number.isFinite(height) ? height : 150,
                         title: e.xml.getAttribute('title') || 'New Group',
                         color: e.xml.getAttribute('color') || '#4C97FF',
+                        customColor: e.xml.getAttribute('customcolor') || undefined,
                         minimized: e.xml.getAttribute('minimized') === 'true',
                         locked: e.xml.getAttribute('locked') === 'true'
                     };
@@ -684,6 +688,8 @@ class Blocks {
                     frame.minimized = Boolean(change);
                 } else if (e.element === 'locked') {
                     frame.locked = Boolean(change);
+                } else if (e.element === 'customColor') {
+                    frame.customColor = change;
                 } else if (e.element === 'color') {
                     frame.color = typeof change === 'string' ? change : '#4C97FF';
                 }
