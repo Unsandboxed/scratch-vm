@@ -640,6 +640,17 @@ class ScriptTreeGenerator {
         };
     }
 
+    getCompatLayerInputs (block) {
+        const inputs = {};
+        for (const name of Object.keys(block.inputs)) {
+            // Retracted array items can leave empty slots behind.
+            if (block.inputs[name].block && !name.startsWith('SUBSTACK')) {
+                inputs[name] = this.descendInputOfBlock(block, name, true);
+            }
+        }
+        return inputs;
+    }
+
     /**
      * Descend into an input block that uses the compatibility layer.
      * @param {*} block The block to use the compatibility layer for.
@@ -647,13 +658,8 @@ class ScriptTreeGenerator {
      * @returns {IntermediateInput} The parsed node.
      */
     descendCompatLayerInput (block) {
-        const inputs = {};
+        const inputs = this.getCompatLayerInputs(block);
         const fields = {};
-        for (const name of Object.keys(block.inputs)) {
-            if (!name.startsWith('SUBSTACK')) {
-                inputs[name] = this.descendInputOfBlock(block, name, true);
-            }
-        }
         for (const name of Object.keys(block.fields)) {
             fields[name] = block.fields[name].value;
         }
@@ -698,12 +704,7 @@ class ScriptTreeGenerator {
      * @returns {IntermediateStackBlock} The parsed node.
      */
     descendCompatLayerStack (block) {
-        const inputs = {};
-        for (const name of Object.keys(block.inputs)) {
-            if (!name.startsWith('SUBSTACK')) {
-                inputs[name] = this.descendInputOfBlock(block, name, true);
-            }
-        }
+        const inputs = this.getCompatLayerInputs(block);
 
         const fields = {};
         for (const name of Object.keys(block.fields)) {

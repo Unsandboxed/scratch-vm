@@ -1654,6 +1654,11 @@ E.deserializeMonitor = function (monitorData, runtime, targets, extensions, cust
     // This will be undefined for extension blocks
     const monitorBlockInfo = runtime.monitorBlockInfo[monitorData.opcode];
 
+    // UBP saves params as one object.
+    if (customTypesEnabled) {
+        monitorData.params = runtime.deserializeCustomTypeValueDeep(monitorData.params);
+    }
+
     // Due to a bug (see https://github.com/scratchfoundation/scratch-vm/pull/2322), renamed list monitors may have been serialized
     // with an outdated/incorrect LIST parameter. Fix it up to use the current name of the actual corresponding list.
     if (monitorData.opcode === 'data_listcontents') {
@@ -1673,9 +1678,7 @@ E.deserializeMonitor = function (monitorData, runtime, targets, extensions, cust
     for (const paramKey in monitorData.params) {
         const field = {
             name: paramKey,
-            value: customTypesEnabled && runtime && typeof runtime.deserializeCustomTypeValueDeep === 'function' ?
-                runtime.deserializeCustomTypeValueDeep(monitorData.params[paramKey]) :
-                monitorData.params[paramKey]
+            value: monitorData.params[paramKey]
         };
         fields[paramKey] = field;
     }
