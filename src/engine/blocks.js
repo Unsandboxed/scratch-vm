@@ -11,6 +11,7 @@ const Variable = require('./variable');
 const getMonitorIdForBlockWithArgs = require('../util/get-monitor-id');
 const uid = require('../util/uid');
 const ScratchBlocksConstants = require('./scratch-blocks-constants');
+const copyFrameMembers = require('../util/frame-members');
 
 /**
  * @fileoverview
@@ -655,6 +656,14 @@ class Blocks {
                         minimized: e.xml.getAttribute('minimized') === 'true',
                         locked: e.xml.getAttribute('locked') === 'true'
                     };
+                    const members = e.xml.getAttribute('members');
+                    if (members) {
+                        try {
+                            copyFrameMembers(frameData, JSON.parse(members));
+                        } catch (err) {
+                            log.warn('Ignoring invalid frame members JSON', err);
+                        }
+                    }
                 }
                 if (frameData) {
                     currTarget.frames[e.frameId] = frameData;
@@ -671,6 +680,7 @@ class Blocks {
                 const frame = currTarget.frames[e.frameId];
                 const change = e.newValue;
                 if (e.element === 'state' && change && typeof change === 'object') {
+                    copyFrameMembers(frame, change.members);
                     if (typeof change.x === 'number') frame.x = change.x;
                     if (typeof change.y === 'number') frame.y = change.y;
                     if (typeof change.userRight === 'number' && typeof frame.x === 'number') {
@@ -682,6 +692,8 @@ class Blocks {
                     if (typeof change.minimized === 'boolean') {
                         frame.minimized = change.minimized;
                     }
+                } else if (e.element === 'members') {
+                    copyFrameMembers(frame, change);
                 } else if (e.element === 'title') {
                     frame.title = change;
                 } else if (e.element === 'minimized') {

@@ -112,6 +112,12 @@ const compress = projectData => {
                 pool.addReference(comment.blockId);
             }
         }
+
+        for (const frame of Object.values(target.frames || {})) {
+            if (Array.isArray(frame.members)) {
+                for (const id of frame.members) pool.addReference(id);
+            }
+        }
     }
 
     pool.generateNewIds();
@@ -154,6 +160,11 @@ const compress = projectData => {
 
         target.blocks = newBlocks;
         target.comments = newComments;
+        for (const frame of Object.values(target.frames || {})) {
+            if (Array.isArray(frame.members)) {
+                frame.members = frame.members.map(id => pool.getNewId(id));
+            }
+        }
     }
 };
 

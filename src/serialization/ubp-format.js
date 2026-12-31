@@ -19,6 +19,7 @@ const StringUtil = require('../util/string-util');
 const VariableUtil = require('../util/variable-util');
 const ReadonlyArray = require('../util/ReadonlyArray');
 const compress = require('./tw-compress-sb3');
+const copyFrameMembers = require('../util/frame-members');
 const {UBP_CURRENT_VERSION, resolveUBPProject} = require('./ubp');
 
 const {loadCostume} = require('../import/load-costume.js');
@@ -629,6 +630,7 @@ E.serializeFrames = function (frames, {
         serializedFrame.color = frame.color;
         if (frame.customColor) serializedFrame.customColor = frame.customColor;
         serializedFrame.minimized = Boolean(frame.minimized);
+        copyFrameMembers(serializedFrame, frame.members);
         if (includeLockState) {
             serializedFrame.locked = Boolean(frame.locked);
         }
@@ -1532,6 +1534,7 @@ E.parseScratchObject = function (object, runtime, extensions, zip, assets, custo
                 minimized: Boolean(frame.minimized),
                 locked: Boolean(frame.locked)
             };
+            copyFrameMembers(target.frames[frameId], frame.members);
         }
     }
     if (Object.prototype.hasOwnProperty.call(object, 'tags')) {

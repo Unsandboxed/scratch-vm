@@ -2227,6 +2227,7 @@ class VirtualMachine extends EventEmitter {
             (frame.customColor ? ` customcolor="${escapeXmlAttr(frame.customColor)}"` : '') +
             (frame.minimized ? ' minimized="true"' : '') +
             (frame.locked ? ' locked="true"' : '') +
+            (Array.isArray(frame.members) ? ` members="${escapeXmlAttr(JSON.stringify(frame.members))}"` : '') +
             '/>'
         );
 
