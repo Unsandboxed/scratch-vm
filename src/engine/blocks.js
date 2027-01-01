@@ -763,6 +763,10 @@ class Blocks {
             return;
         }
         // Create new block.
+        // Older projects have a green flag hat with no button field.
+        if (block.opcode === 'event_whenflagclicked' && !block.fields.BUTTON) {
+            block.fields.BUTTON = {name: 'BUTTON', value: 'FLAG'};
+        }
         this._blocks[block.id] = block;
         // Push block id to scripts array.
         // Blocks are added as a top-level stack if they are marked as a top-block

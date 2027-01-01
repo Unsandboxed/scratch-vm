@@ -3444,7 +3444,7 @@ class Runtime extends RuntimeConstants {
         for (let i = 0; i < this.targets.length; i++) {
             this.targets[i].onGreenFlag();
         }
-        this.startHats('event_whenflagclicked');
+        this.startHats('event_whenflagclicked', {BUTTON: 'FLAG'});
     }
 
     /**

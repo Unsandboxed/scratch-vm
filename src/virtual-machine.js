@@ -545,9 +545,13 @@ class VirtualMachine extends EventEmitter {
 
     /**
      * Stop all threads and running activities.
+     * @param {boolean} stopButtonClicked Whether to start stop-button hats after cleanup.
      */
-    stopAll () {
+    stopAll (stopButtonClicked = false) {
         this.runtime.stopAll();
+        if (stopButtonClicked) {
+            this.runtime.startHats('event_whenflagclicked', {BUTTON: 'STOP'});
+        }
     }
 
     /**
