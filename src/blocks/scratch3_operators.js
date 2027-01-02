@@ -61,26 +61,26 @@ class Scratch3OperatorsBlocks {
     }
 
     addExtends (args) {
-        const values = getOrderedExtendableValues(args, ['NUM']).map(value => Cast.toNumber(value));
-        return values.reduce((sum, value) => sum + value, 0);
+        const values = getOrderedExtendableValues(args, ['NUM'], 0).map(value => Cast.toNumber(value));
+        return values.length ? values.reduce((sum, value) => Cast.toNumber(sum) + value) : 0;
     }
 
     subtractExtends (args) {
-        const values = getOrderedExtendableValues(args, ['NUM']).map(value => Cast.toNumber(value));
+        const values = getOrderedExtendableValues(args, ['NUM'], 0).map(value => Cast.toNumber(value));
         if (values.length === 0) return 0;
-        return values.slice(1).reduce((result, value) => result - value, values[0]);
+        return values.reduce((result, value) => Cast.toNumber(result) - value);
     }
 
     multiplyExtends (args) {
-        const values = getOrderedExtendableValues(args, ['NUM']).map(value => Cast.toNumber(value));
+        const values = getOrderedExtendableValues(args, ['NUM'], 0).map(value => Cast.toNumber(value));
         if (values.length === 0) return 1;
-        return values.reduce((result, value) => result * value, 1);
+        return values.reduce((result, value) => Cast.toNumber(result) * value);
     }
 
     divideExtends (args) {
-        const values = getOrderedExtendableValues(args, ['NUM']).map(value => Cast.toNumber(value));
+        const values = getOrderedExtendableValues(args, ['NUM'], 0).map(value => Cast.toNumber(value));
         if (values.length === 0) return 1;
-        return values.slice(1).reduce((result, value) => result / value, values[0]);
+        return values.reduce((result, value) => Cast.toNumber(result) / value);
     }
 
     ltExtends (args) {

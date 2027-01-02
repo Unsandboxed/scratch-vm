@@ -1,26 +1,6 @@
 const Cast = require('../util/cast');
 
-const parseBranchKinds = mutation => {
-    if (!mutation || typeof mutation !== 'object') {
-        return [];
-    }
-    const raw = mutation.branchkinds;
-    if (Array.isArray(raw)) {
-        return raw.filter(kind => typeof kind === 'string');
-    }
-    if (typeof raw !== 'string') {
-        return [];
-    }
-    try {
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) {
-            return [];
-        }
-        return parsed.filter(kind => typeof kind === 'string');
-    } catch (_error) {
-        return [];
-    }
-};
+const {parseBranchKinds} = require('../util/extendable-arguments');
 
 class Scratch3ControlBlocks {
     constructor (runtime) {

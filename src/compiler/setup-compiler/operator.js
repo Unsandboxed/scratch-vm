@@ -1,4 +1,6 @@
 // @ts-check
+const {getOrderedExtendableValues} = require('../../util/extendable-arguments');
+
 module.exports = function (compilerData, {
     IntermediateInput,
     InputType,
@@ -83,6 +85,39 @@ module.exports = function (compilerData, {
             return `(!!(!${jsg.descendInput(node.left)} ^ !${jsg.descendInput(node.right)}))`;
         }
     ], {
+        input: true,
+        type: InputType.BOOLEAN
+    });
+    const foldOperands = (stg, block, binary, prefixes, type, missing, empty) => {
+        const inputs = getOrderedExtendableValues({...block.inputs, mutation: block.mutation}, prefixes, null);
+        if (!inputs.length) return stg.createConstantInput(empty);
+        const values = inputs.map(input => (input ?
+            stg.descendInputOfBlock(block, input.name).toType(type) : stg.createConstantInput(missing)));
+        return values.reduce((left, right) => new IntermediateInput(binary.ir_opcode, binary.type, {
+            left: left.toType(type),
+            right
+        }));
+    };
+    compilerData.registerBlock([
+        'operator_add_extends',
+        'operator_subtract_extends',
+        'operator_multiply_extends',
+        'operator_divide_extends'
+    ], function (stg, block) {
+        const binary = compilerData.inputs.get(block.opcode.replace(/_extends$/, ''));
+        const empty = binary.opcode === 'multiply' || binary.opcode === 'divide' ? 1 : 0;
+        return foldOperands(stg, block, binary, ['NUM'], InputType.NUMBER, 0, empty);
+    }, null, {
+        input: true,
+        type: InputType.NUMBER_OR_NAN
+    });
+    compilerData.registerBlock([
+        'operator_and_extends',
+        'operator_or_extends'
+    ], function (stg, block) {
+        const binary = compilerData.inputs.get(block.opcode.replace(/_extends$/, ''));
+        return foldOperands(stg, block, binary, ['OPERAND', 'BOOL', 'INPUT'], InputType.BOOLEAN, false, false);
+    }, null, {
         input: true,
         type: InputType.BOOLEAN
     });
