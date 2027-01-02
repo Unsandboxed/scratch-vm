@@ -1,4 +1,6 @@
 // @ts-check
+const {getIfBranches} = require('../../util/extendable-arguments');
+
 module.exports = function (compilerData, {
     IntermediateStackBlock,
     IntermediateInput,
@@ -138,6 +140,32 @@ module.exports = function (compilerData, {
         }
         jsg.source += `}\n`;
     }, {
+        input: false
+    });
+    compilerData.registerBlock('control_if_else_extends', function (stg, block) {
+        const branches = getIfBranches(block.mutation);
+        if (!branches) return stg.descendCompatLayerStack(block);
+
+        // Each else-if is an ordinary if inside the preceding false branch.
+        let whenFalse = new IntermediateStack();
+        for (let i = branches.length - 1; i >= 0; i--) {
+            const suffix = i === 0 ? '' : i + 1;
+            const body = stg.descendSubstack(block, `SUBSTACK${suffix}`);
+            if (branches[i] === 'else') {
+                whenFalse = body;
+            } else {
+                const name = `CONDITION${suffix}`;
+                const condition = block.inputs[name] ?
+                    stg.descendInputOfBlock(block, name) : stg.createConstantInput(false);
+                whenFalse = new IntermediateStack([new IntermediateStackBlock('control.if_else', {
+                    condition: condition.toType(InputType.BOOLEAN),
+                    whenTrue: body,
+                    whenFalse
+                })]);
+            }
+        }
+        return whenFalse.blocks[0];
+    }, null, {
         input: false
     });
     compilerData.registerBlock('control_switch_case_extends', function (stg, block) {

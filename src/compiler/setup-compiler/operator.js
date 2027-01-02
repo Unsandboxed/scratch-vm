@@ -88,23 +88,39 @@ module.exports = function (compilerData, {
         input: true,
         type: InputType.BOOLEAN
     });
-    for (const opcode of ['operator_add', 'operator_subtract', 'operator_multiply', 'operator_divide',
-        'operator_and', 'operator_or']) {
-        const binary = compilerData.inputs.get(opcode);
-        const boolean = binary.type === InputType.BOOLEAN;
-        const type = boolean ? InputType.BOOLEAN : InputType.NUMBER;
-        compilerData.registerBlock(`${opcode}_extends`, (stg, block) => {
-            const operands = getOrderedExtendableValues({...block.inputs, mutation: block.mutation},
-                boolean ? ['OPERAND', 'BOOL', 'INPUT'] : ['NUM'], null);
-            const values = operands.map(input => input ?
-                stg.descendInputOfBlock(block, input.name).toType(type) : stg.createConstantInput(boolean ? false : 0));
-            if (!values.length) {
-                return stg.createConstantInput(boolean ? false : Number(['operator_multiply', 'operator_divide'].includes(opcode)));
-            }
-            return values.reduce((left, right) =>
-                new IntermediateInput(binary.ir_opcode, binary.type, {left: left.toType(type), right}));
-        }, null, {input: true, type: binary.type});
-    }
+    const foldOperands = (stg, block, binary, prefixes, type, missing, empty) => {
+        const inputs = getOrderedExtendableValues({...block.inputs, mutation: block.mutation}, prefixes, null);
+        if (!inputs.length) return stg.createConstantInput(empty);
+        const values = inputs.map(input => (input ?
+            stg.descendInputOfBlock(block, input.name).toType(type) : stg.createConstantInput(missing)));
+        return values.reduce((left, right) => new IntermediateInput(binary.ir_opcode, binary.type, {
+            left: left.toType(type),
+            right
+        }));
+    };
+    compilerData.registerBlock([
+        'operator_add_extends',
+        'operator_subtract_extends',
+        'operator_multiply_extends',
+        'operator_divide_extends'
+    ], function (stg, block) {
+        const binary = compilerData.inputs.get(block.opcode.replace(/_extends$/, ''));
+        const empty = binary.opcode === 'multiply' || binary.opcode === 'divide' ? 1 : 0;
+        return foldOperands(stg, block, binary, ['NUM'], InputType.NUMBER, 0, empty);
+    }, null, {
+        input: true,
+        type: InputType.NUMBER_OR_NAN
+    });
+    compilerData.registerBlock([
+        'operator_and_extends',
+        'operator_or_extends'
+    ], function (stg, block) {
+        const binary = compilerData.inputs.get(block.opcode.replace(/_extends$/, ''));
+        return foldOperands(stg, block, binary, ['OPERAND', 'BOOL', 'INPUT'], InputType.BOOLEAN, false, false);
+    }, null, {
+        input: true,
+        type: InputType.BOOLEAN
+    });
     compilerData.registerBlock([
         'operator_equals',
         'operator_gt',

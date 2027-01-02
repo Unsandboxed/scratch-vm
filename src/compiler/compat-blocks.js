@@ -11,7 +11,6 @@ const stacked = [
     'camera_setzoom',
     'camera_turnleft',
     'camera_turnright',
-    'control_if_else_extends',
     'looks_changestretchby',
     'looks_hideallsprites',
     'looks_sayforsecs',
